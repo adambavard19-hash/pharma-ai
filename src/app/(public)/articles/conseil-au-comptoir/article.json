@@ -70,7 +70,7 @@
       "type": "ul",
       "items": [
         "**scanner une boîte** et comprendre son traitement en clair ;",
-        "**lire sa prise de sang** : chaque analyse placée sur le corps, ce qui va et ce qui est à montrer au médecin ;",
+        "**lire sa prise de sang** : chaque marqueur analysé et placé sur le corps humain, ce qui est satisfaisant et ce qui mérite une certaine vigilance et un conseil du pharmacien et/ou du médecin ;",
         "**ranger son armoire à pharmacie** et repérer les boîtes périmées ;",
         "**retrouver sa pharmacie** et garder le lien avec son équipe."
       ]
@@ -101,7 +101,7 @@
     },
     {
       "type": "h",
-      "text": "Le but : un patient mieux soigné, qui revient"
+      "text": "Le but : un patient mieux soigné, mieux conseillé, et donc fidélisé à sa pharmacie !"
     },
     {
       "type": "goal",
