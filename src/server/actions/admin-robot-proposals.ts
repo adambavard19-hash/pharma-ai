@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requirePlatformSession } from "@/server/auth/platform-session";
 import { modifyRobotProposal, refuseRobotProposal, validateRobotProposal } from "@/server/services/robot-proposals";
 import { prepareVidalProposals } from "@/server/services/vidal-proposals";
-import { decideEquivalents, searchEquivalents } from "@/server/services/advice-equivalents";
+import { decideEquivalents, searchEquivalents, searchRobotEquivalents } from "@/server/services/advice-equivalents";
 import { fail, ok, type ActionResult } from "./types";
 
 /** « Suggestions du robot » : la pharmacienne de PharmaBoost valide une proposition pour toutes les pharmacies, ou la refuse pour toujours. */
@@ -113,4 +113,15 @@ export async function decideEquivalentsAction(payload: z.input<typeof equivalent
   revalidatePath("/admin/conseils");
   const verb = parsed.data.decision === "VALIDATED" ? "validé" : parsed.data.decision === "REMOVED" ? "écarté" : "remis à relire";
   return ok(null, `${count} équivalent${count > 1 ? "s" : ""} ${verb}${count > 1 ? "s" : ""}.`);
+}
+
+/** « Chercher les produits similaires avec VIDAL » sur une suggestion du robot. */
+export async function searchRobotEquivalentsAction(payload: z.input<typeof idSchema>): Promise<ActionResult<null>> {
+  await requirePlatformSession();
+  const parsed = idSchema.safeParse(payload);
+  if (!parsed.success) return fail("Suggestion invalide.");
+  const result = await searchRobotEquivalents(parsed.data.id);
+  if ("error" in result) return fail(result.error);
+  revalidatePath("/admin/conseils");
+  return ok(null, result.found > 0 ? `${result.found} produit${result.found > 1 ? "s" : ""} similaire${result.found > 1 ? "s" : ""} trouvé${result.found > 1 ? "s" : ""}.` : "Aucun produit similaire dans les stocks des pharmacies.");
 }

@@ -6,6 +6,7 @@ import type { ProductCategoryCode } from "@/core/ai/types";
 import type { RuleFeedback } from "@/core/ai/rule-feedback";
 import { ROBOT_NEED_LABELS, robotCentralDraft, robotRuleKey, type RobotProposalFacts } from "@/core/ai/robot-suggestion";
 import { addCentralAssociation, addCustomRule, decideCentralAssociation, decideRule, loadRuleFeedback, type Admin } from "./central-advice";
+import { carryEquivalents, equivalentsByTarget } from "./advice-equivalents";
 
 /**
  * Les propositions nées des suggestions du robot — la console de la pharmacienne de PharmaBoost (« Suggestions du robot »).
@@ -42,6 +43,8 @@ export type RobotProposalView = {
   createdAt: Date;
   /** Ce que les comptoirs en ont fait (proposée, retenue, achetée). Vide : pas encore tranchée au comptoir. */
   feedback: RuleFeedback | null;
+  /** Les produits similaires trouvés avec VIDAL (toutes gammes) ; `kept` : coché par la pharmacienne. */
+  equivalents: { searched: boolean; items: { id: string; label: string; brand: string | null; reason: string; kept: boolean }[] };
 };
 
 type Row = Awaited<ReturnType<typeof prisma.robotRuleProposal.findMany>>[number];
@@ -71,6 +74,7 @@ export async function listRobotProposals(): Promise<{ pending: RobotProposalView
     pending.length + recent.length > 0 ? loadRuleFeedback().catch(() => new Map<string, RuleFeedback>()) : Promise.resolve(new Map<string, RuleFeedback>()),
   ]);
   const names = new Map(pharmacies.map((pharmacy) => [pharmacy.id, pharmacy.name]));
+  const equivalents = await equivalentsByTarget(pending.map((row) => `robot:${row.id}`)).catch(() => new Map());
   const view = (row: Row): RobotProposalView => {
     const draft = robotCentralDraft(factsOf(row));
     return {
@@ -94,6 +98,7 @@ export async function listRobotProposals(): Promise<{ pending: RobotProposalView
       decidedAt: row.decidedAt,
       createdAt: row.createdAt,
       feedback: feedback.get(robotRuleKey(row.id)) ?? null,
+      equivalents: equivalents.get(`robot:${row.id}`) ?? { searched: false, items: [] },
     };
   };
   return { pending: pending.map(view), recent: recent.map(view) };
@@ -133,6 +138,9 @@ export async function validateRobotProposal(admin: Admin, id: string): Promise<{
     centralRef = `association:${created.id}`;
   }
   await prisma.robotRuleProposal.update({ where: { id }, data: { centralKind: draft.kind, centralRef } });
+  // Les produits similaires gardés par la pharmacienne suivent : chaque pharmacie propose celui qu'elle a en stock.
+  const label = `${row.drugLabel.replace(/,.*$/, "").trim()} → ${row.productName}`;
+  await carryEquivalents(`robot:${id}`, draft.kind === "CUSTOM_RULE" ? `rule:${centralRef}` : centralRef, label, admin.fullName).catch((error) => console.error("[équivalents] report à la validation", error));
   await recordAudit({ action: "knowledge.proposal_decided", entityType: "RobotRuleProposal", entityId: id, platformAdminId: admin.id, metadata: { decision: "VALIDATE", drugKey: row.drugKey, productKey: row.productKey, central: draft.kind, centralRef } });
   return { ok: true, label: `${row.drugLabel.replace(/,.*$/, "").trim()} → ${row.productName}`, summary: draft.summary };
 }

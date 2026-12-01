@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Loader2, Pencil, Save, X } from "lucide-react";
-import { modifyRobotProposalAction, refuseRobotProposalAction, validateRobotProposalAction } from "@/server/actions/admin-robot-proposals";
+import { Check, Loader2, Pencil, Save, Search, X } from "lucide-react";
+import { decideEquivalentsAction, modifyRobotProposalAction, refuseRobotProposalAction, searchRobotEquivalentsAction, validateRobotProposalAction } from "@/server/actions/admin-robot-proposals";
 import type { RobotProposalView } from "@/server/services/robot-proposals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -104,6 +104,7 @@ export function ProposalCard({ proposal }: { proposal: RobotProposalCard }) {
           <dt className="text-text-tertiary">Une fois validée</dt>
           <dd className={manual ? "text-warning-700" : "text-text-secondary"}>{proposal.central.summary}</dd>
         </dl>
+        <SimilarProducts proposal={proposal} />
         <div className="flex flex-wrap gap-2">
           <Button variant="success" size="sm" disabled={pending || manual} onClick={() => run(() => validateRobotProposalAction({ id: proposal.id }))}>
             {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}
@@ -121,6 +122,59 @@ export function ProposalCard({ proposal }: { proposal: RobotProposalCard }) {
         {editing && <ModifyForm proposal={proposal} onDone={() => setEditing(false)} />}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * « Produits similaires » (Donna, 2 déc. 2026) : tous les produits des stocks qui font la même chose que le produit proposé,
+ * toutes gammes confondues, comparés avec leur fiche VIDAL. Donna décoche ceux qu'elle ne veut pas ; à la validation, les
+ * produits cochés suivent : une pharmacie qui n'a pas le produit proposé propose un similaire qu'elle a en stock.
+ */
+function SimilarProducts({ proposal }: { proposal: RobotProposalCard }) {
+  const [pending, startTransition] = useTransition();
+  const { push } = useToast();
+  const { searched, items } = proposal.equivalents;
+  const kept = items.filter((item) => item.kept).length;
+  const search = () =>
+    startTransition(async () => {
+      const result = await searchRobotEquivalentsAction({ id: proposal.id });
+      push({ tone: result.ok ? "success" : "error", title: result.ok ? (result.message ?? "Recherche faite") : result.error });
+    });
+  const toggle = (id: string, keep: boolean) =>
+    startTransition(async () => {
+      const result = await decideEquivalentsAction({ ids: [id], decision: keep ? "ACTIVE" : "REMOVED" });
+      if (!result.ok) push({ tone: "error", title: result.error });
+    });
+  return (
+    <div className="rounded-xl border border-border-subtle bg-surface-sunken/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-text-primary">
+          Produits similaires{items.length > 0 ? ` · ${kept} gardé${kept > 1 ? "s" : ""} sur ${items.length}` : ""}
+        </p>
+        <Button size="sm" variant="outline" onClick={search} disabled={pending} leadingIcon={pending ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}>
+          {pending ? "Recherche avec VIDAL…" : searched ? "Chercher encore" : "Chercher les produits similaires avec VIDAL"}
+        </Button>
+      </div>
+      <p className="mt-1 text-[12px] text-text-tertiary">
+        Si une pharmacie n&apos;a pas « {proposal.productName} », PharmaBoost propose un produit coché qu&apos;elle a en stock, celui qui lui rapporte le plus.
+      </p>
+      {searched && items.length === 0 && <p className="mt-2 text-[12.5px] text-text-secondary">Aucun produit similaire trouvé dans les stocks des pharmacies.</p>}
+      {items.length > 0 && (
+        <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+          {items.map((item) => (
+            <li key={item.id}>
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-surface-card px-2.5 py-2 text-[12.5px]">
+                <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={item.kept} disabled={pending} onChange={(event) => toggle(item.id, event.target.checked)} />
+                <span>
+                  <span className="font-medium text-text-primary">{item.label}</span>
+                  <span className="block text-text-tertiary">{item.reason}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

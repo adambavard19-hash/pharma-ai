@@ -117,62 +117,161 @@ export async function searchEquivalents(options: { maxTargets?: number; targetKe
 
   for (const target of batch) {
     try {
-      const keywordResponse = (await client.messages.create({
-        model,
-        max_tokens: 1024,
-        system: KEYWORDS_SYSTEM,
-        messages: [{ role: "user", content: keywordsPrompt(target) }],
-        tools: [{ name: KEYWORDS_TOOL, description: "Enregistre les mots à chercher dans les noms de produits.", input_schema: KEYWORDS_SCHEMA as never }],
-        tool_choice: { type: "auto" },
-        ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
-      } as never)) as { content: { type: string; name?: string; input?: unknown }[] };
-      const keywords = parseKeywords(keywordResponse.content.find((b) => b.type === "tool_use" && b.name === KEYWORDS_TOOL)?.input);
-      const pool = equivalentPool(target, catalog, undefined, keywords);
-      const candidates: EquivalentCandidate[] = await mapLimited(pool, 6, async (product, index) => ({
-        shortId: `E${String(index + 1).padStart(2, "0")}`,
-        ean: product.ean!,
-        name: product.name,
-        brand: product.brand,
-        category: PRODUCT_CATEGORY_LABELS[product.category as ProductCategoryCode] ?? product.category,
-        tags: product.matchingTags.slice(0, 8),
-        vidal: await vidalSummary(product.ean!),
-      }));
-      let found: { candidate: EquivalentCandidate; reason: string }[] = [];
-      if (candidates.length > 0) {
-        const response = await client.messages.create({
-          model,
-          max_tokens: 4096,
-          system: EQUIVALENT_SYSTEM,
-          messages: [{ role: "user", content: equivalentPrompt(target, candidates) }],
-          tools: [{ name: EQUIVALENT_TOOL, description: "Enregistre les vrais équivalents choisis dans la liste.", input_schema: EQUIVALENT_SCHEMA as never }],
-          tool_choice: { type: "auto" },
-          ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
-        } as never);
-        const block = (response as { content: { type: string; name?: string; input?: unknown }[] }).content.find((b) => b.type === "tool_use" && b.name === EQUIVALENT_TOOL);
-        if (!block) {
-          report.errors.push(`${target.label} : le modèle n'a pas répondu.`);
-          continue;
-        }
-        found = parseEquivalents(block.input, candidates);
-      }
-      for (const { candidate, reason } of found) {
-        const created = await prisma.adviceEquivalent
-          .create({ data: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: candidate.ean, label: candidate.name.slice(0, 200), brand: candidate.brand, reason } })
-          .then(() => true, () => false);
-        if (created) report.found += 1;
-      }
-      // Le conseil est noté « cherché » : on ne le recherche pas à chaque passage (on peut relancer depuis la console).
-      await prisma.adviceEquivalent.upsert({
-        where: { targetKey_ean: { targetKey: target.key, ean: NONE } },
-        create: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: NONE, label: "", reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, status: "REMOVED" },
-        update: { reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, createdAt: new Date() },
-      });
+      report.found += await searchOneTarget(target, catalog, client, model);
       report.searched += 1;
     } catch (error) {
       report.errors.push(`${target.label} : ${error instanceof Error ? error.message : "erreur"}`);
     }
   }
   return report;
+}
+
+/** Les équivalents d'UN conseil : mots-clés, produits des stocks, fiches VIDAL, tri par le modèle. Rend le nombre ajouté. */
+async function searchOneTarget(target: EquivalentTarget, catalog: Awaited<ReturnType<typeof sharedCatalog>>, client: Anthropic, model: string): Promise<number> {
+  let count = 0;
+  const keywordResponse = (await client.messages.create({
+    model,
+    max_tokens: 1024,
+    system: KEYWORDS_SYSTEM,
+    messages: [{ role: "user", content: keywordsPrompt(target) }],
+    tools: [{ name: KEYWORDS_TOOL, description: "Enregistre les mots à chercher dans les noms de produits.", input_schema: KEYWORDS_SCHEMA as never }],
+    tool_choice: { type: "auto" },
+    ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
+  } as never)) as { content: { type: string; name?: string; input?: unknown }[] };
+  const keywords = parseKeywords(keywordResponse.content.find((b) => b.type === "tool_use" && b.name === KEYWORDS_TOOL)?.input);
+  const pool = equivalentPool(target, catalog, undefined, keywords);
+  const candidates: EquivalentCandidate[] = await mapLimited(pool, 6, async (product, index) => ({
+    shortId: `E${String(index + 1).padStart(2, "0")}`,
+    ean: product.ean!,
+    name: product.name,
+    brand: product.brand,
+    category: PRODUCT_CATEGORY_LABELS[product.category as ProductCategoryCode] ?? product.category,
+    tags: product.matchingTags.slice(0, 8),
+    vidal: await vidalSummary(product.ean!),
+  }));
+  let found: { candidate: EquivalentCandidate; reason: string }[] = [];
+  if (candidates.length > 0) {
+    const response = await client.messages.create({
+      model,
+      max_tokens: 4096,
+      system: EQUIVALENT_SYSTEM,
+      messages: [{ role: "user", content: equivalentPrompt(target, candidates) }],
+      tools: [{ name: EQUIVALENT_TOOL, description: "Enregistre les vrais équivalents choisis dans la liste.", input_schema: EQUIVALENT_SCHEMA as never }],
+      tool_choice: { type: "auto" },
+      ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
+    } as never);
+    const block = (response as { content: { type: string; name?: string; input?: unknown }[] }).content.find((b) => b.type === "tool_use" && b.name === EQUIVALENT_TOOL);
+    if (!block) throw new Error("le modèle n'a pas répondu");
+    found = parseEquivalents(block.input, candidates);
+  }
+  for (const { candidate, reason } of found) {
+    const created = await prisma.adviceEquivalent
+      .create({ data: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: candidate.ean, label: candidate.name.slice(0, 200), brand: candidate.brand, reason } })
+      .then(() => true, () => false);
+    if (created) count += 1;
+  }
+  // Le conseil est noté « cherché » : on ne le recherche pas à chaque passage (on peut relancer depuis la console).
+  await prisma.adviceEquivalent.upsert({
+    where: { targetKey_ean: { targetKey: target.key, ean: NONE } },
+    create: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: NONE, label: "", reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, status: "REMOVED" },
+    update: { reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, createdAt: new Date() },
+  });
+  return count;
+}
+
+function anthropicClient(): { client: Anthropic; model: string } | { error: string } {
+  const ai = getAIProvider();
+  const apiKey = getEnv().ANTHROPIC_API_KEY;
+  if (ai.info.capability !== "LIVE" || !ai.info.id.startsWith("anthropic:") || !apiKey) return { error: "Le modèle Anthropic n'est pas disponible sur ce serveur." };
+  return { client: new Anthropic({ apiKey, timeout: CALL_TIMEOUT_MS, maxRetries: 1 }), model: ai.info.id.slice("anthropic:".length) };
+}
+
+// ---------------------------------------------------------------- Les suggestions du robot (Donna, 2 déc. 2026)
+
+type RobotRow = { id: string; drugLabel: string; productName: string; productBrand: string | null; productEan: string | null; productCategory: string; productTags: string[]; reason: string };
+
+/** Une suggestion du robot vue comme un conseil dont on cherche les équivalents : « robot:<id> ». */
+export function robotTarget(row: RobotRow): EquivalentTarget {
+  return {
+    key: `robot:${row.id}`,
+    label: `${row.drugLabel.replace(/,.*$/, "").trim()} → ${row.productName}`,
+    need: row.reason,
+    category: row.productCategory,
+    tags: row.productTags,
+    preferWords: [row.productName, row.productBrand ?? ""].filter(Boolean),
+    referenceEan: row.productEan,
+    referenceName: row.productName,
+  };
+}
+
+const ROBOT_FIELDS = { id: true, drugLabel: true, productName: true, productBrand: true, productEan: true, productCategory: true, productTags: true, reason: true } as const;
+
+/**
+ * « Chercher les produits similaires avec VIDAL » sur une suggestion du robot : Donna coche ceux qu'elle garde. Validée, la
+ * suggestion emporte ses équivalents cochés (`carryEquivalents`) : chaque pharmacie propose celui qu'elle a en stock.
+ */
+export async function searchRobotEquivalents(proposalId: string): Promise<{ found: number } | { error: string }> {
+  if (!vidalConfigured()) return { error: "VIDAL n'est pas branché sur ce serveur." };
+  const ai = anthropicClient();
+  if ("error" in ai) return ai;
+  const row = await prisma.robotRuleProposal.findUnique({ where: { id: proposalId }, select: ROBOT_FIELDS });
+  if (!row) return { error: "Suggestion introuvable." };
+  return { found: await searchOneTarget(robotTarget(row), await sharedCatalog(), ai.client, ai.model) };
+}
+
+/** Toutes les suggestions en attente sans recherche d'équivalents, quelques-unes par appel (le script de nuit boucle). */
+export async function searchPendingRobotEquivalents(max = 5): Promise<{ searched: number; found: number; remaining: number; errors: string[] } | { error: string }> {
+  if (!vidalConfigured()) return { error: "VIDAL n'est pas branché sur ce serveur." };
+  const ai = anthropicClient();
+  if ("error" in ai) return ai;
+  const [rows, done] = await Promise.all([
+    prisma.robotRuleProposal.findMany({ where: { status: "PENDING" }, orderBy: [{ occurrences: "desc" }, { createdAt: "asc" }], select: ROBOT_FIELDS, take: 2000 }),
+    prisma.adviceEquivalent.findMany({ where: { ean: NONE, targetKey: { startsWith: "robot:" } }, select: { targetKey: true } }),
+  ]);
+  const seen = new Set(done.map((row) => row.targetKey));
+  const queue = rows.filter((row) => !seen.has(`robot:${row.id}`));
+  const batch = queue.slice(0, max);
+  const report = { searched: 0, found: 0, remaining: Math.max(0, queue.length - batch.length), errors: [] as string[] };
+  if (batch.length === 0) return report;
+  const catalog = await sharedCatalog();
+  for (const row of batch) {
+    try {
+      report.found += await searchOneTarget(robotTarget(row), catalog, ai.client, ai.model);
+      report.searched += 1;
+    } catch (error) {
+      report.errors.push(`${row.drugLabel} : ${error instanceof Error ? error.message : "erreur"}`);
+    }
+  }
+  return report;
+}
+
+/** À la validation d'une suggestion : ses équivalents gardés (non écartés) passent, validés, au conseil créé. */
+export async function carryEquivalents(fromKey: string, toKey: string, toLabel: string, decidedByName: string): Promise<number> {
+  const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: fromKey, ean: { not: NONE }, status: { not: "REMOVED" } } });
+  let count = 0;
+  for (const row of rows) {
+    await prisma.adviceEquivalent.upsert({
+      where: { targetKey_ean: { targetKey: toKey, ean: row.ean } },
+      create: { targetKey: toKey, targetLabel: toLabel.slice(0, 200), ean: row.ean, label: row.label, brand: row.brand, reason: row.reason, status: "VALIDATED", decidedAt: new Date(), decidedByName },
+      update: { status: "VALIDATED", decidedAt: new Date(), decidedByName },
+    });
+    count += 1;
+  }
+  return count;
+}
+
+/** Les équivalents déjà trouvés pour des suggestions (« robot:<id> »), et si la recherche a eu lieu. */
+export async function equivalentsByTarget(targetKeys: string[]): Promise<Map<string, { searched: boolean; items: { id: string; label: string; brand: string | null; reason: string; kept: boolean }[] }>> {
+  const out = new Map<string, { searched: boolean; items: { id: string; label: string; brand: string | null; reason: string; kept: boolean }[] }>();
+  if (targetKeys.length === 0) return out;
+  const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: { in: targetKeys } }, orderBy: { label: "asc" } });
+  for (const row of rows) {
+    const entry = out.get(row.targetKey) ?? { searched: false, items: [] };
+    if (row.ean === NONE) entry.searched = true;
+    else entry.items.push({ id: row.id, label: row.label, brand: row.brand, reason: row.reason, kept: row.status !== "REMOVED" });
+    out.set(row.targetKey, entry);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Ce que lit l'analyse
