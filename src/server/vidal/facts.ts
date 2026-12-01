@@ -1,5 +1,5 @@
 import "server-only";
-import { alertsOf, alertsRequest, buildSheet, hitsOf, rankHits, type VidalAlert, type VidalHit, type VidalSheet } from "@/core/vidal/sheet";
+import { alertsOf, alertsRequest, buildSheet, hitsOf, packageIdsOf, packageOf, rankHits, type VidalAlert, type VidalHit, type VidalPackage, type VidalSheet } from "@/core/vidal/sheet";
 import { vidalConfigured, vidalGet, vidalPost } from "./client";
 
 /**
@@ -50,4 +50,26 @@ export async function vidalAlerts(vidalIds: string[]): Promise<VidalAlert[]> {
   const ids = [...new Set(vidalIds.filter((id) => /^\d+$/.test(id)))].slice(0, 20);
   if (ids.length < 2) return [];
   return alertsOf(await vidalPost("/rest/api/alerts", alertsRequest(ids)));
+}
+
+/**
+ * Tout le catalogue VIDAL pour un mot (« magnésium ») : les conditionnements COMMERCIALISÉS, SANS ORDONNANCE, avec un
+ * code-barres, sans doublon. Chaque fiche de conditionnement est lue (mise en cache une semaine), quelques-unes à la fois.
+ */
+export async function vidalCatalog(query: string, max = 300): Promise<VidalPackage[]> {
+  const q = query.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (q.length < 3) return [];
+  const ids = packageIdsOf(await vidalGet(`/rest/api/search?q=${encodeURIComponent(q)}`)).slice(0, max);
+  const out: VidalPackage[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (next < ids.length) {
+        const id = ids[next++];
+        const pkg = await vidalGet(`/rest/api/package/${id}`).then(packageOf, () => null);
+        if (pkg && pkg.ean && pkg.available && pkg.withoutPrescription) out.push(pkg);
+      }
+    }),
+  );
+  return out;
 }

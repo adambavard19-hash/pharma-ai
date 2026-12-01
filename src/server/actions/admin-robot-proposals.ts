@@ -102,7 +102,7 @@ export async function searchEquivalentsAction(payload: z.input<typeof equivalent
   return ok(null, `${report.found} équivalent${report.found > 1 ? "s" : ""} trouvé${report.found > 1 ? "s" : ""} pour ${report.searched} conseil${report.searched > 1 ? "s" : ""}.${tail}${report.errors.length ? ` ${report.errors.length} erreur(s).` : ""}`);
 }
 
-const equivalentDecisionSchema = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(500), decision: z.enum(["VALIDATED", "REMOVED", "ACTIVE"]) });
+const equivalentDecisionSchema = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), decision: z.enum(["VALIDATED", "REMOVED", "ACTIVE"]) });
 
 /** Valider (ou écarter) un ou plusieurs équivalents : ils passent au comptoir dès la vente suivante. */
 export async function decideEquivalentsAction(payload: z.input<typeof equivalentDecisionSchema>): Promise<ActionResult<null>> {

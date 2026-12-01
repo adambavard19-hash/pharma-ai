@@ -23,7 +23,7 @@ import {
   type EquivalentCandidate,
   type EquivalentTarget,
 } from "@/core/vidal/equivalents";
-import { findVidalProducts, vidalConfigured, vidalSheet } from "@/server/vidal/facts";
+import { findVidalProducts, vidalCatalog, vidalConfigured, vidalSheet } from "@/server/vidal/facts";
 import { loadCentralAdvice } from "./central-advice";
 import { sharedCatalog } from "./vidal-proposals";
 
@@ -37,6 +37,9 @@ import { sharedCatalog } from "./vidal-proposals";
  */
 
 const NONE = "aucun";
+/** La recherche faite sur TOUT le catalogue VIDAL (Donna, 2 déc. 2026) : elle remplace l'ancienne, faite sur les seuls stocks. */
+const CATALOG_DONE = "aucun-catalogue";
+const isMarker = (ean: string) => ean === NONE || ean === CATALOG_DONE;
 const CALL_TIMEOUT_MS = 60_000;
 
 export type EquivalentSearchReport = { searched: number; found: number; remaining: number; errors: string[] };
@@ -107,7 +110,7 @@ export async function searchEquivalents(options: { maxTargets?: number; targetKe
   const model = ai.info.id.slice("anthropic:".length);
   const client = new Anthropic({ apiKey, timeout: CALL_TIMEOUT_MS, maxRetries: 1 });
 
-  const [targets, searched] = await Promise.all([onlineTargets(Boolean(options.targetKey)), prisma.adviceEquivalent.findMany({ where: { ean: NONE }, select: { targetKey: true } })]);
+  const [targets, searched] = await Promise.all([onlineTargets(Boolean(options.targetKey)), prisma.adviceEquivalent.findMany({ where: { ean: CATALOG_DONE }, select: { targetKey: true } })]);
   const done = new Set(searched.map((row) => row.targetKey));
   const queue = options.targetKey ? targets.filter((t) => t.key === options.targetKey) : targets.filter((t) => !done.has(t.key));
   const batch = queue.slice(0, Math.max(1, Math.min(options.maxTargets ?? 4, 10)));
@@ -140,8 +143,9 @@ async function searchOneTarget(target: EquivalentTarget, catalog: Awaited<Return
   } as never)) as { content: { type: string; name?: string; input?: unknown }[] };
   const keywords = parseKeywords(keywordResponse.content.find((b) => b.type === "tool_use" && b.name === KEYWORDS_TOOL)?.input);
   const pool = equivalentPool(target, catalog, undefined, keywords);
-  const candidates: EquivalentCandidate[] = await mapLimited(pool, 6, async (product, index) => ({
-    shortId: `E${String(index + 1).padStart(2, "0")}`,
+  // 1) Les produits des stocks, avec leur fiche VIDAL ; 2) TOUT le catalogue VIDAL pour les mots du modèle (commercialisé,
+  // sans ordonnance, avec un code-barres) : une pharmacie qui a un autre produit le retrouvera par son code (Donna, 2 déc. 2026).
+  const fromStock: Omit<EquivalentCandidate, "shortId">[] = await mapLimited(pool, 6, async (product) => ({
     ean: product.ean!,
     name: product.name,
     brand: product.brand,
@@ -149,20 +153,31 @@ async function searchOneTarget(target: EquivalentTarget, catalog: Awaited<Return
     tags: product.matchingTags.slice(0, 8),
     vidal: await vidalSummary(product.ean!),
   }));
-  let found: { candidate: EquivalentCandidate; reason: string }[] = [];
-  if (candidates.length > 0) {
+  const known = new Set([...fromStock.map((c) => c.ean), ...(target.referenceEan ? [target.referenceEan] : [])]);
+  const fromCatalog: Omit<EquivalentCandidate, "shortId">[] = [];
+  for (const word of keywords.slice(0, 5)) {
+    for (const pkg of await vidalCatalog(word).catch(() => [])) {
+      if (!pkg.ean || known.has(pkg.ean)) continue;
+      known.add(pkg.ean);
+      fromCatalog.push({ ean: pkg.ean, name: pkg.name, brand: pkg.company, category: pkg.itemType === "VIDAL" ? "Médicament sans ordonnance" : "Catalogue VIDAL", tags: [], vidal: null });
+    }
+  }
+  const candidates: EquivalentCandidate[] = [...fromStock, ...fromCatalog].slice(0, 600).map((c, index) => ({ ...c, shortId: `E${String(index + 1).padStart(3, "0")}` }));
+  const found: { candidate: EquivalentCandidate; reason: string }[] = [];
+  for (let start = 0; start < candidates.length; start += 150) {
+    const chunk = candidates.slice(start, start + 150);
     const response = await client.messages.create({
       model,
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: EQUIVALENT_SYSTEM,
-      messages: [{ role: "user", content: equivalentPrompt(target, candidates) }],
+      messages: [{ role: "user", content: equivalentPrompt(target, chunk) }],
       tools: [{ name: EQUIVALENT_TOOL, description: "Enregistre les vrais équivalents choisis dans la liste.", input_schema: EQUIVALENT_SCHEMA as never }],
       tool_choice: { type: "auto" },
       ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
     } as never);
     const block = (response as { content: { type: string; name?: string; input?: unknown }[] }).content.find((b) => b.type === "tool_use" && b.name === EQUIVALENT_TOOL);
     if (!block) throw new Error("le modèle n'a pas répondu");
-    found = parseEquivalents(block.input, candidates);
+    found.push(...parseEquivalents(block.input, chunk));
   }
   for (const { candidate, reason } of found) {
     const created = await prisma.adviceEquivalent
@@ -172,8 +187,8 @@ async function searchOneTarget(target: EquivalentTarget, catalog: Awaited<Return
   }
   // Le conseil est noté « cherché » : on ne le recherche pas à chaque passage (on peut relancer depuis la console).
   await prisma.adviceEquivalent.upsert({
-    where: { targetKey_ean: { targetKey: target.key, ean: NONE } },
-    create: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: NONE, label: "", reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, status: "REMOVED" },
+    where: { targetKey_ean: { targetKey: target.key, ean: CATALOG_DONE } },
+    create: { targetKey: target.key, targetLabel: target.label.slice(0, 200), ean: CATALOG_DONE, label: "", reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, status: "REMOVED" },
     update: { reason: `${found.length} équivalent(s) sur ${candidates.length} produits comparés`, createdAt: new Date() },
   });
   return count;
@@ -226,7 +241,7 @@ export async function searchPendingRobotEquivalents(max = 5): Promise<{ searched
   if ("error" in ai) return ai;
   const [rows, done] = await Promise.all([
     prisma.robotRuleProposal.findMany({ where: { status: "PENDING" }, orderBy: [{ occurrences: "desc" }, { createdAt: "asc" }], select: ROBOT_FIELDS, take: 2000 }),
-    prisma.adviceEquivalent.findMany({ where: { ean: NONE, targetKey: { startsWith: "robot:" } }, select: { targetKey: true } }),
+    prisma.adviceEquivalent.findMany({ where: { ean: CATALOG_DONE, targetKey: { startsWith: "robot:" } }, select: { targetKey: true } }),
   ]);
   const seen = new Set(done.map((row) => row.targetKey));
   const queue = rows.filter((row) => !seen.has(`robot:${row.id}`));
@@ -247,7 +262,7 @@ export async function searchPendingRobotEquivalents(max = 5): Promise<{ searched
 
 /** À la validation d'une suggestion : ses équivalents gardés (non écartés) passent, validés, au conseil créé. */
 export async function carryEquivalents(fromKey: string, toKey: string, toLabel: string, decidedByName: string): Promise<number> {
-  const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: fromKey, ean: { not: NONE }, status: { not: "REMOVED" } } });
+  const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: fromKey, ean: { notIn: [NONE, CATALOG_DONE] }, status: { not: "REMOVED" } } });
   let count = 0;
   for (const row of rows) {
     await prisma.adviceEquivalent.upsert({
@@ -267,7 +282,7 @@ export async function equivalentsByTarget(targetKeys: string[]): Promise<Map<str
   const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: { in: targetKeys } }, orderBy: { label: "asc" } });
   for (const row of rows) {
     const entry = out.get(row.targetKey) ?? { searched: false, items: [] };
-    if (row.ean === NONE) entry.searched = true;
+    if (isMarker(row.ean)) entry.searched = true;
     else entry.items.push({ id: row.id, label: row.label, brand: row.brand, reason: row.reason, kept: row.status !== "REMOVED" });
     out.set(row.targetKey, entry);
   }
@@ -297,7 +312,7 @@ export async function listEquivalentGroups(): Promise<{ groups: EquivalentGroupV
   const groups = new Map<string, EquivalentGroupView>();
   let searchedTargets = 0;
   for (const row of rows) {
-    if (row.ean === NONE) {
+    if (isMarker(row.ean)) {
       searchedTargets += 1;
       continue;
     }
@@ -310,7 +325,7 @@ export async function listEquivalentGroups(): Promise<{ groups: EquivalentGroupV
 
 export async function decideEquivalents(admin: { fullName: string }, ids: string[], decision: "VALIDATED" | "REMOVED" | "ACTIVE"): Promise<number> {
   const result = await prisma.adviceEquivalent.updateMany({
-    where: { id: { in: ids }, ean: { not: NONE } },
+    where: { id: { in: ids }, ean: { notIn: [NONE, CATALOG_DONE] } },
     data: decision === "ACTIVE" ? { status: "ACTIVE", decidedAt: null, decidedByName: null } : { status: decision, decidedAt: new Date(), decidedByName: admin.fullName },
   });
   return result.count;

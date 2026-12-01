@@ -156,11 +156,21 @@ function SimilarProducts({ proposal }: { proposal: RobotProposalCard }) {
         </Button>
       </div>
       <p className="mt-1 text-[12px] text-text-tertiary">
-        Si une pharmacie n&apos;a pas « {proposal.productName} », PharmaBoost propose un produit coché qu&apos;elle a en stock, celui qui lui rapporte le plus.
+        Tout le catalogue VIDAL. Si une pharmacie n&apos;a pas « {proposal.productName} », PharmaBoost propose un produit coché qu&apos;elle a en stock, celui qui lui rapporte le plus.
       </p>
-      {searched && items.length === 0 && <p className="mt-2 text-[12.5px] text-text-secondary">Aucun produit similaire trouvé dans les stocks des pharmacies.</p>}
+      {searched && items.length === 0 && <p className="mt-2 text-[12.5px] text-text-secondary">Aucun produit similaire trouvé dans le catalogue VIDAL.</p>}
+      {items.length > 1 && (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => startTransition(async () => void (await decideEquivalentsAction({ ids: items.map((item) => item.id), decision: "ACTIVE" })))}>
+            Tout cocher
+          </Button>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => startTransition(async () => void (await decideEquivalentsAction({ ids: items.map((item) => item.id), decision: "REMOVED" })))}>
+            Tout décocher
+          </Button>
+        </div>
+      )}
       {items.length > 0 && (
-        <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+        <ul className="mt-2 grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-2">
           {items.map((item) => (
             <li key={item.id}>
               <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-surface-card px-2.5 py-2 text-[12.5px]">

@@ -184,3 +184,36 @@ export function alertsOf(xml: string): VidalAlert[] {
   const rank = (alert: VidalAlert) => (alert.type === "DRUG_INTERACTION" ? 0 : 1) * 10 + Number((alert.severity ?? "LEVEL_9").slice(-1));
   return out.sort((a, b) => rank(a) - rank(b));
 }
+
+// ---------------------------------------------------------------- Le catalogue (Donna, 2 déc. 2026 : « tout le catalogue VIDAL »)
+
+export type VidalPackage = { vidalId: string; ean: string | null; name: string; available: boolean; withoutPrescription: boolean; itemType: string | null; company: string | null };
+
+/** Les conditionnements d'une recherche par nom (« magnésium ») : leurs numéros VIDAL, sans doublon. */
+export function packageIdsOf(xml: string): string[] {
+  const ids: string[] = [];
+  for (const entry of parseFeed(xml).entries) {
+    const id = vidalNumber(entry.id, "package");
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** Un conditionnement : son code-barres (EAN), s'il est commercialisé, s'il se vend sans ordonnance, son laboratoire. */
+export function packageOf(xml: string): VidalPackage | null {
+  const entry = parseFeed(xml).entries[0];
+  if (!entry) return null;
+  const vidalId = vidalNumber(entry.id, "package");
+  if (!vidalId) return null;
+  const ean = (field(entry, "ean") ?? "").replace(/\D/g, "");
+  const holder = (entry.fields.company ?? []).find((c) => c.attrs.type === "HOLDER")?.text ?? null;
+  return {
+    vidalId,
+    ean: ean.length >= 8 ? ean : null,
+    name: field(entry, "name") ?? entry.title,
+    available: (entry.fields.marketStatus?.[0]?.attrs.name ?? "") === "AVAILABLE",
+    withoutPrescription: field(entry, "withoutPrescription") === "true",
+    itemType: entry.fields.itemType?.[0]?.attrs.name ?? null,
+    company: holder && holder !== "Inconnu" ? holder : null,
+  };
+}
