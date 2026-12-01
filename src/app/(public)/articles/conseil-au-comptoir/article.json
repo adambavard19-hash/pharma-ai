@@ -62,37 +62,37 @@
     },
     {
       "type": "p",
-      "text": "À la fin de la vente, le patient reçoit son **bilan conseil** : **imprimé au comptoir**, ou **par e-mail** s'il le souhaite. Il y retrouve ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Et s'il a laissé son e-mail, **quelques jours avant la fin de sa cure**, un rappel l'invite à revenir dans sa pharmacie."
+      "text": "À la fin de la vente, le patient reçoit son **bilan conseil** **par e-mail** ou **imprimé au comptoir** : ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Ce bilan l'attend aussi dans **son espace patient**, sur l'application PharmaBoost."
     },
     {
       "type": "img",
       "src": "parcours-du-patient.png",
-      "alt": "Le parcours du patient : au comptoir, le bilan conseil, l'application, le rappel de fin de cure, puis le retour en pharmacie.",
-      "caption": "Du comptoir à la maison, puis le retour en pharmacie : le suivi ne s'arrête plus à la porte."
+      "alt": "Le parcours du patient : le conseil au comptoir, le bilan conseil, son espace dans l'application, le rappel, puis le retour dans sa pharmacie de référence.",
+      "caption": "Du comptoir à son espace patient, puis le retour en pharmacie."
     },
     {
       "type": "h",
       "step": "3",
-      "text": "À la maison : la pharmacie dans la poche"
+      "text": "À la maison : son espace patient dans l'application"
     },
     {
       "type": "p",
-      "text": "Avec l'**application gratuite PharmaBoost**, disponible sur l'App Store, le patient peut :"
+      "text": "Avec l'**application gratuite PharmaBoost**, disponible sur l'App Store, chaque patient a **son propre espace**. Il peut :"
     },
     {
       "type": "ul",
       "items": [
-        "**scanner une boîte** et comprendre son traitement en clair ;",
-        "**lire sa prise de sang** : chaque marqueur analysé et placé sur le corps humain, ce qui est satisfaisant et ce qui mérite une certaine vigilance et un conseil du pharmacien et/ou du médecin ;",
-        "**ranger son armoire à pharmacie** et repérer les boîtes périmées ;",
-        "**retrouver sa pharmacie** et garder le lien avec son équipe."
+        "**retrouver ses bilans conseil** à tout moment ;",
+        "**scanner une boîte** : l'application lui explique son traitement et lui propose les **produits conseils que sa pharmacie a en stock** ;",
+        "**ajouter sa prise de sang** : chaque marqueur analysé et placé sur le corps humain, ce qui est satisfaisant et ce qui mérite une certaine vigilance et un conseil du pharmacien et/ou du médecin ;",
+        "**recevoir un rappel** quand un médicament, une cure ou un complément alimentaire arrive à sa fin : une invitation à revenir dans **sa pharmacie de référence**."
       ]
     },
     {
       "type": "img",
       "src": "pour-les-patients.png",
-      "alt": "L'application PharmaBoost : bilan conseil, scanner une boîte, prise de sang en clair, sa pharmacie toujours proche.",
-      "caption": "L'application PharmaBoost, gratuite pour les patients."
+      "alt": "L'espace patient de l'application PharmaBoost : bilans conseil, scan avec les produits en stock de sa pharmacie, prise de sang en clair, rappels.",
+      "caption": "L'espace patient PharmaBoost, gratuit dans l'application."
     },
     {
       "type": "h",
