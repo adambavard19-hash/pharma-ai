@@ -1,6 +1,6 @@
 {
-  "title": "PharmaBoost, l'IA qui réinvente le conseil au comptoir",
-  "subtitle": "Du comptoir jusqu'à la maison : le conseil qui suit le patient et fait grandir toute l'officine.",
+  "title": "PharmaBoost, l'IA qui optimise le conseil au comptoir",
+  "subtitle": "Du comptoir jusqu'à la maison : le conseil qui accompagne le patient et fait grandir toute l'officine.",
   "blocks": [
     {
       "type": "lead",
@@ -30,7 +30,7 @@
     },
     {
       "type": "p",
-      "text": "Pour choisir **le produit parfait**, PharmaBoost croise en une seconde :"
+      "text": "Pour choisir **le produit optimal**, PharmaBoost croise en une seconde :"
     },
     {
       "type": "ul",
@@ -43,7 +43,7 @@
     },
     {
       "type": "p",
-      "text": "Résultat : **le conseil parfait, en une seconde**. C'est ce qui rend PharmaBoost **unique**."
+      "text": "Résultat : **le conseil optimal, en une seconde**. C'est ce qui rend PharmaBoost **unique**."
     },
     {
       "type": "p",
@@ -58,7 +58,7 @@
     {
       "type": "h",
       "step": "2",
-      "text": "Après la vente : le conseil suit le patient"
+      "text": "Après la vente : le conseil accompagne le patient"
     },
     {
       "type": "p",
@@ -114,7 +114,7 @@
     },
     {
       "type": "h",
-      "text": "Le but : un patient mieux soigné, mieux conseillé, et donc fidélisé à sa pharmacie !"
+      "text": "Le but : un patient mieux accompagné, mieux conseillé, et donc fidélisé à sa pharmacie !"
     },
     {
       "type": "goal",
