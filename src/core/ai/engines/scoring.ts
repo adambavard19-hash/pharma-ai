@@ -71,6 +71,7 @@ function scoreRelevance(
   product: CatalogProduct,
   opportunity: AdviceOpportunityResult,
 ): { value: number; detail: string } {
+  if (product.ean && opportunity.equivalentEans?.includes(product.ean)) return { value: 0.95, detail: "équivalent validé dans la console (VIDAL)" };
   const productTags = new Set(
     [...product.matchingTags, product.subCategory ?? "", product.name]
       .flatMap((t) => norm(t).split(/[\s,;]+/))

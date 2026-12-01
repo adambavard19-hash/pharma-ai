@@ -2715,6 +2715,30 @@ model CentralAssociation {
   @@map("central_associations")
 }
 
+/// Un produit ÉQUIVALENT au produit d'un conseil (fondateur, 1er déc. 2026) : même usage, autre marque ou autre gamme
+/// (Lactibiane ATB, Ultra-Levure, un autre Saccharomyces boulardii…). Trouvé en comparant les fiches VIDAL des produits des
+/// stocks, puis validé par Adam ou Donna (`VALIDATED`) ; `ACTIVE` = à relire, `REMOVED` = écarté. Au comptoir, chaque
+/// pharmacie propose, parmi le produit du conseil et ses équivalents validés, celui qu'elle a en stock et qui lui rapporte le
+/// plus. `targetKey` : « association:<id> » (association commune) ou « rule:<clé> » (conseil déclenché par un médicament).
+model AdviceEquivalent {
+  id            String        @id @default(cuid())
+  targetKey     String
+  targetLabel   String
+  ean           String
+  label         String
+  brand         String?
+  /// Pourquoi il est équivalent, d'après VIDAL (« même souche, à prendre pendant un antibiotique »).
+  reason        String
+  status        CentralStatus @default(ACTIVE)
+  decidedAt     DateTime?
+  decidedByName String?
+  createdAt     DateTime      @default(now())
+
+  @@unique([targetKey, ean])
+  @@index([status])
+  @@map("advice_equivalents")
+}
+
 /// Ce que PharmaBoost ne sait pas ranger dans le stock d'une pharmacie : un produit sans catégorie ou dont le modèle doute, un médicament dont il
 /// ne sait pas dire la famille. Visible UNIQUEMENT dans la console super admin (« Produits à connaître ») : le titulaire n'en voit rien.
 /// La pharmacienne répond une fois ; la réponse est écrite dans la mémoire commune (`product_classifications` / `drug_classifications`,

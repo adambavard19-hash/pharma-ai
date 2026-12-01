@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requirePlatformSession } from "@/server/auth/platform-session";
 import { modifyRobotProposal, refuseRobotProposal, validateRobotProposal } from "@/server/services/robot-proposals";
 import { prepareVidalProposals } from "@/server/services/vidal-proposals";
+import { decideEquivalents, searchEquivalents } from "@/server/services/advice-equivalents";
 import { fail, ok, type ActionResult } from "./types";
 
 /** « Suggestions du robot » : la pharmacienne de PharmaBoost valide une proposition pour toutes les pharmacies, ou la refuse pour toujours. */
@@ -83,4 +84,33 @@ export async function prepareVidalProposalsAction(): Promise<ActionResult<null>>
     report.remaining > 0 ? `Encore ${report.remaining} famille${report.remaining > 1 ? "s" : ""} à préparer : recliquez.` : "Toutes les familles des stocks sont préparées.",
   ];
   return ok(null, parts.filter(Boolean).join(" "));
+}
+
+// ---------------------------------------------------------------- Équivalents (fondateur, 1er déc. 2026)
+
+const equivalentSearchSchema = z.object({ targetKey: z.string().min(1).max(120).optional() });
+
+/** « Chercher les équivalents avec VIDAL » : quelques conseils par clic (ou un seul, depuis son groupe). */
+export async function searchEquivalentsAction(payload: z.input<typeof equivalentSearchSchema>): Promise<ActionResult<null>> {
+  await requirePlatformSession();
+  const parsed = equivalentSearchSchema.safeParse(payload ?? {});
+  if (!parsed.success) return fail("Conseil invalide.");
+  const report = await searchEquivalents(parsed.data.targetKey ? { targetKey: parsed.data.targetKey } : { maxTargets: 4 });
+  if ("error" in report) return fail(report.error);
+  revalidatePath("/admin/conseils");
+  const tail = parsed.data.targetKey ? "" : report.remaining > 0 ? ` Encore ${report.remaining} conseil${report.remaining > 1 ? "s" : ""} à parcourir : recliquez.` : " Tous les conseils en ligne sont parcourus.";
+  return ok(null, `${report.found} équivalent${report.found > 1 ? "s" : ""} trouvé${report.found > 1 ? "s" : ""} pour ${report.searched} conseil${report.searched > 1 ? "s" : ""}.${tail}${report.errors.length ? ` ${report.errors.length} erreur(s).` : ""}`);
+}
+
+const equivalentDecisionSchema = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(500), decision: z.enum(["VALIDATED", "REMOVED", "ACTIVE"]) });
+
+/** Valider (ou écarter) un ou plusieurs équivalents : ils passent au comptoir dès la vente suivante. */
+export async function decideEquivalentsAction(payload: z.input<typeof equivalentDecisionSchema>): Promise<ActionResult<null>> {
+  const session = await requirePlatformSession();
+  const parsed = equivalentDecisionSchema.safeParse(payload);
+  if (!parsed.success) return fail("Aucun équivalent choisi.");
+  const count = await decideEquivalents({ fullName: session.admin.fullName }, parsed.data.ids, parsed.data.decision);
+  revalidatePath("/admin/conseils");
+  const verb = parsed.data.decision === "VALIDATED" ? "validé" : parsed.data.decision === "REMOVED" ? "écarté" : "remis à relire";
+  return ok(null, `${count} équivalent${count > 1 ? "s" : ""} ${verb}${count > 1 ? "s" : ""}.`);
 }

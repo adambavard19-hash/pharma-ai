@@ -29,6 +29,7 @@ vi.mock("@/server/actions/admin-robot-proposals", () => ({}));
 vi.mock("@/server/services/central-advice", () => ({ listCentralRules: mocks.listCentralRules, listCentralAssociations: mocks.listCentralAssociations, loadEditHistory: mocks.loadEditHistory, modifiedAssociations: mocks.modifiedAssociations }));
 vi.mock("@/server/services/robot-proposals", () => ({ listRobotProposals: mocks.listRobotProposals }));
 vi.mock("@/server/services/trigger-families", () => ({ listTriggerFamilies: async () => [] }));
+vi.mock("@/server/services/advice-equivalents", () => ({ listEquivalentGroups: async () => ({ groups: [], searchedTargets: 0 }) }));
 vi.mock("@/server/services/cure-reminders", () => ({ listCureDurations: async () => ({ families: [], products: [] }) }));
 vi.mock("@/server/services/counter-pitches", () => ({ listAdminPitches: async () => [] }));
 vi.mock("@/server/actions/admin-counter-pitches", () => ({}));

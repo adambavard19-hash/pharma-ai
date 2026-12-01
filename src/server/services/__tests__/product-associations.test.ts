@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     productAssociation: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), createManyAndReturn: vi.fn(), update: vi.fn(), delete: vi.fn() },
     centralAssociation: { findMany: vi.fn() },
+    adviceEquivalent: { findMany: vi.fn(async () => []) },
     triggerFamily: { findMany: vi.fn() },
     productBarcode: { findMany: vi.fn() },
     product: { findMany: vi.fn(), findFirst: vi.fn() },

@@ -153,6 +153,8 @@ export type PipelineInput = {
   priorityRankings?: PriorityRankings;
   /** Les conseils ajoutés depuis la console de PharmaBoost : ils s'ajoutent aux règles du code. */
   customRules?: AdviceRule[];
+  /** Les équivalents validés de chaque conseil : clé de la règle → codes-barres (advice_equivalents, « rule:<clé> »). */
+  ruleEquivalents?: Record<string, string[]>;
 };
 
 type StageRecorder = {
@@ -552,6 +554,8 @@ export function runAnalysisPipeline(input: PipelineInput): AnalysisResult {
         // Une règle qui ne propose que des médicaments vérifiés (advice.ts, `verifiedMedicinesOnly`) ne voit pas les
         // produits de l'officine portant un code CIP : leurs conditions de délivrance ne sont pas lues.
         const ruleKey = opportunity.ruleKey ?? opportunity.key;
+        const equivalents = input.ruleEquivalents?.[ruleKey];
+        if (equivalents?.length) opportunity.equivalentEans = equivalents;
         const ruleCatalog = safeCatalog.filter((product) => acceptsProductForRule(ruleKey, product));
         const candidates = findCandidateProducts({ opportunity, catalog: ruleCatalog });
         if (candidates.length === 0) {

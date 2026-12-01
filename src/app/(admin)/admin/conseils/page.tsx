@@ -10,6 +10,7 @@ import { describeVigilances } from "@/core/ai/vigilance-catalog";
 import { SKIN_DOCUMENT_NAMES } from "@/core/ai/engines/conseil-peau-couverture";
 import { filterFromParam } from "@/core/admin/advice-hub";
 import { AdminPageHeader } from "@/components/admin/page-header";
+import { listEquivalentGroups } from "@/server/services/advice-equivalents";
 import { AdviceHub, type HubItem } from "./advice-hub";
 import type { HistoryLine } from "./edit-forms";
 import { HowItWorks } from "./how-it-works";
@@ -37,7 +38,7 @@ export const maxDuration = 300;
 export default async function AdminAdvicePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePlatformSession();
   const query = await searchParams;
-  const [rules, associations, robot, history, associationEdits, robotKeys, pharmacies, families, cureDurations, pitches, bloodRules] = await Promise.all([
+  const [rules, associations, robot, history, associationEdits, robotKeys, pharmacies, families, cureDurations, pitches, bloodRules, equivalents] = await Promise.all([
     listCentralRules(PRODUCT_CATEGORY_LABELS),
     listCentralAssociations(),
     listRobotProposals(),
@@ -49,6 +50,7 @@ export default async function AdminAdvicePage({ searchParams }: { searchParams: 
     listCureDurations(),
     listAdminPitches(),
     listBloodRules(),
+    listEquivalentGroups(),
   ]);
   const ruleTitles = new Map(rules.map((rule) => [rule.ruleKey, rule.title]));
 
@@ -96,6 +98,7 @@ export default async function AdminAdvicePage({ searchParams }: { searchParams: 
         trees={questionTreeSummaries()}
         pharmacies={pharmacies}
         families={families}
+        equivalents={equivalents}
         initialFilter={filterFromParam(query.filtre)}
         initialQuery={typeof query.q === "string" ? query.q.slice(0, 120) : ""}
       />

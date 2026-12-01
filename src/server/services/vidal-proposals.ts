@@ -39,7 +39,7 @@ const MAX_PHARMACIES_KEPT = 30;
 type MergedProduct = CatalogProduct & { pharmacyIds: string[] };
 
 /** Le stock de toutes les vraies pharmacies (pas la démonstration), un produit par code-barres. */
-async function sharedCatalog(): Promise<MergedProduct[]> {
+export async function sharedCatalog(): Promise<MergedProduct[]> {
   const pharmacies = await prisma.pharmacy.findMany({ where: { isDemo: false }, select: { id: true, organizationId: true } });
   const byKey = new Map<string, MergedProduct>();
   for (const pharmacy of pharmacies) {

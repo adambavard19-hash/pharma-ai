@@ -125,7 +125,19 @@ async function loadCentralRules(pharmacyId: string): Promise<{ rules: Associatio
   });
   if (central.length === 0) return { rules: [], triggerProductIds: [], families: [] };
 
-  const eans = [...new Set(central.flatMap((row) => (row.triggerKind === "PRODUCT" ? [row.adviceEan, row.triggerKey.slice("ean:".length)] : [row.adviceEan])))];
+  // Les équivalents VALIDÉS de chaque association (même usage, autre gamme) : advice_equivalents.
+  const equivalents = await prisma.adviceEquivalent.findMany({
+    where: { status: "VALIDATED", targetKey: { in: central.map((row) => `association:${row.id}`) } },
+    select: { targetKey: true, ean: true },
+  });
+  const equivalentEans = new Map<string, string[]>();
+  for (const row of equivalents) equivalentEans.set(row.targetKey, [...(equivalentEans.get(row.targetKey) ?? []), row.ean]);
+  const eans = [
+    ...new Set([
+      ...central.flatMap((row) => (row.triggerKind === "PRODUCT" ? [row.adviceEan, row.triggerKey.slice("ean:".length)] : [row.adviceEan])),
+      ...equivalents.map((row) => row.ean),
+    ]),
+  ];
   const [products, barcodes] = await Promise.all([
     prisma.product.findMany({ where: { pharmacyId, ean: { in: eans }, deletedAt: null, isActive: true }, select: { id: true, ean: true } }),
     prisma.productBarcode.findMany({ where: { pharmacyId, code: { in: eans }, product: { deletedAt: null, isActive: true } }, select: { code: true, productId: true } }),
@@ -142,8 +154,11 @@ async function loadCentralRules(pharmacyId: string): Promise<{ rules: Associatio
   const triggerProductIds: string[] = [];
   for (const row of central) {
     if (row.triggerKind === "FAMILY" && !liveFamilies.has(row.triggerKey.slice("family:".length))) continue;
-    const adviceProductId = productByEan.get(row.adviceEan);
+    // Le produit du conseil, sinon un équivalent : l'association vaut dans une officine qui n'a qu'un équivalent.
+    const alternatives = [...new Set((equivalentEans.get(`association:${row.id}`) ?? []).map((ean) => productByEan.get(ean)).filter((id): id is string => Boolean(id)))];
+    const adviceProductId = productByEan.get(row.adviceEan) ?? alternatives[0];
     if (!adviceProductId) continue;
+    const alternativeProductIds = alternatives.filter((id) => id !== adviceProductId);
     let triggerKey = row.triggerKey;
     if (row.triggerKind === "PRODUCT") {
       const triggerProductId = productByEan.get(row.triggerKey.slice("ean:".length));
@@ -152,7 +167,15 @@ async function loadCentralRules(pharmacyId: string): Promise<{ rules: Associatio
       triggerProductIds.push(triggerProductId);
     }
     // Les associations de l'officine passent avant : elles sont la voix du pharmacien de cette officine.
-    rules.push({ id: `central:${row.id}`, triggerKey, adviceProductId, sentence: row.sentence, sortOrder: 1_000_000 + row.sortOrder, ...(row.routes?.length ? { routes: row.routes } : {}) });
+    rules.push({
+      id: `central:${row.id}`,
+      triggerKey,
+      adviceProductId,
+      ...(alternativeProductIds.length > 0 ? { alternativeProductIds } : {}),
+      sentence: row.sentence,
+      sortOrder: 1_000_000 + row.sortOrder,
+      ...(row.routes?.length ? { routes: row.routes } : {}),
+    });
   }
   return { rules, triggerProductIds, families };
 }

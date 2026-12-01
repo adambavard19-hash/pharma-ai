@@ -66,6 +66,12 @@ export function findCandidateProducts(params: {
 
     const categoryMatch = product.category === opportunity.category;
 
+    // Un équivalent validé par Adam ou Donna répond au besoin, quel que soit son nom ou son rayon.
+    if (product.ean && opportunity.equivalentEans?.includes(product.ean)) {
+      candidates.push({ product, tagHits: Math.max(1, tagHits), categoryMatch: true, preferred: true });
+      continue;
+    }
+
     // Une référence sans lien de catégorie ni d'étiquette n'est pas candidate.
     if (!categoryMatch && tagHits === 0) continue;
     // Une étape de routine nomme un geste précis (nettoyer, protéger) : la

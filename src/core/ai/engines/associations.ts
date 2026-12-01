@@ -51,6 +51,11 @@ export type ProductAssociationRule = {
   /** Ce qui déclenche : `productKey(id)` ou `drugKey(nom)`. */
   triggerKey: string;
   adviceProductId: string;
+  /**
+   * Les produits ÉQUIVALENTS validés dans la console (même usage, autre gamme : advice_equivalents), retrouvés dans le stock de
+   * cette officine. Le comptoir propose, parmi le produit et ses équivalents, celui qui est en stock et rapporte le plus.
+   */
+  alternativeProductIds?: string[];
   /** Ce que le pharmacien dit au patient, écrit par lui. */
   sentence: string | null;
   /** Les formes du médicament déclencheur pour lesquelles l'association vaut (« ORAL », « SKIN »…). Absent ou vide : toutes. */
@@ -217,18 +222,31 @@ export function buildAssociationAdvice(args: {
     const triggers = triggersByKey.get(rule.triggerKey)?.filter((trigger) => routesAllow(rule.routes, trigger.routes));
     // Le déclencheur n'est pas dans la vente : l'association ne s'applique pas, et il n'y a rien à dire.
     if (!triggers || triggers.length === 0) continue;
-    const advice = catalogById.get(rule.adviceProductId);
+    const main = catalogById.get(rule.adviceProductId);
+    // Pourquoi un produit ne peut pas être proposé ici (null : il peut l'être).
+    const refusal = (product: CatalogProduct | undefined): AssociationSkipReason | null => {
+      // Un produit de l'officine, ou un médicament SANS ordonnance de son stock (« presentation:… », choisi dans « Mes associations »).
+      if (!product || !product.isActive) return "NOT_IN_CATALOG";
+      if (product.prescriptionConditions.length > 0) return "PRESCRIPTION_ONLY";
+      if (inSale.has(product.id) || (product.origin === "NATIONAL_DRUG" && drugsInSale.has(drugKey(product.name)))) return "ALREADY_IN_SALE";
+      if (args.blockedProductIds.has(product.id)) return "SAFETY";
+      if (product.stockQuantity <= 0) return "OUT_OF_STOCK";
+      if (args.alreadyProposedProductIds.has(product.id)) return "ALREADY_PROPOSED";
+      return null;
+    };
+    // Le produit du conseil et ses équivalents validés : celui qui peut être proposé et rapporte le plus (fondateur, 1er déc.
+    // 2026 : « en fonction du stock et de la marge du pharmacien »), puis le mieux en stock, puis le produit du conseil.
+    // Un produit déjà dans la vente arrête tout : le patient a déjà ce qu'il faut.
+    const options = [main, ...(rule.alternativeProductIds ?? []).map((id) => catalogById.get(id))];
+    const eligible = options.filter((product): product is CatalogProduct => refusal(product) === null);
+    const alreadyHas = options.some((product) => product && refusal(product) === "ALREADY_IN_SALE");
+    const marginOf = (product: CatalogProduct) => unitMarginHt(product)?.marginCents ?? -1;
+    const advice = alreadyHas ? undefined : [...eligible].sort((a, b) => marginOf(b) - marginOf(a) || b.stockQuantity - a.stockQuantity || (a.id === rule.adviceProductId ? -1 : b.id === rule.adviceProductId ? 1 : 0))[0];
     const note = (reason: AssociationSkipReason) => {
       skipped.push({ ruleId: rule.id, reason });
-      notes.push(`Association ${listNames(triggers.map((t) => t.name))} → ${listNames([advice?.name ?? "produit inconnu"])} non proposée : ${ASSOCIATION_SKIP_LABELS[reason]}.`);
+      notes.push(`Association ${listNames(triggers.map((t) => t.name))} → ${listNames([main?.name ?? "produit inconnu"])} non proposée : ${ASSOCIATION_SKIP_LABELS[reason]}.`);
     };
-    // Un produit de l'officine, ou un médicament SANS ordonnance de son stock (« presentation:… », choisi dans « Mes associations »).
-    if (!advice || !advice.isActive) { note("NOT_IN_CATALOG"); continue; }
-    if (advice.prescriptionConditions.length > 0) { note("PRESCRIPTION_ONLY"); continue; }
-    if (inSale.has(advice.id) || (advice.origin === "NATIONAL_DRUG" && drugsInSale.has(drugKey(advice.name)))) { note("ALREADY_IN_SALE"); continue; }
-    if (args.blockedProductIds.has(advice.id)) { note("SAFETY"); continue; }
-    if (advice.stockQuantity <= 0) { note("OUT_OF_STOCK"); continue; }
-    if (args.alreadyProposedProductIds.has(advice.id)) { note("ALREADY_PROPOSED"); continue; }
+    if (!advice) { note(alreadyHas ? "ALREADY_IN_SALE" : (refusal(main) ?? "NOT_IN_CATALOG")); continue; }
 
     const group = groups.get(advice.id);
     if (group) {

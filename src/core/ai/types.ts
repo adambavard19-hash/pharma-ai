@@ -338,6 +338,11 @@ export type AdviceKind = "SAFETY" | "TOLERANCE" | "COMFORT";
 
 export type AdviceOpportunityResult = {
   key: string;
+  /**
+   * Les codes-barres des produits ÉQUIVALENTS validés pour ce conseil (console, advice_equivalents) : ils comptent comme des
+   * réponses exactes au besoin, quelle que soit leur étiquette. La marge et le stock départagent ensuite (scoring.ts).
+   */
+  equivalentEans?: string[];
   /** Nature du conseil : un conseil de sécurité prime sur un conseil de confort. */
   kind: AdviceKind;
   category: ProductCategoryCode;

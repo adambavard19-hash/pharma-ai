@@ -22,6 +22,8 @@ import { FamiliesPanel } from "./families-panel";
 import type { FamilyView } from "@/server/services/trigger-families";
 import { MedicinePanel } from "./medicine-panel";
 import { VidalBar } from "./vidal-bar";
+import { EquivalentsPanel } from "./equivalents-panel";
+import type { EquivalentGroupView } from "@/server/services/advice-equivalents";
 
 export type HubItem = { facets: HubFacets } & ({ type: "rule"; rule: RuleCard } | { type: "association"; association: AssociationCard } | { type: "robot"; proposal: RobotProposalCard });
 
@@ -38,6 +40,7 @@ export function AdviceHub({
   trees,
   pharmacies,
   families,
+  equivalents,
   initialFilter,
   initialQuery,
 }: {
@@ -48,6 +51,7 @@ export function AdviceHub({
   trees: TreeSummary[];
   pharmacies: PreviewPharmacy[];
   families: FamilyView[];
+  equivalents: { groups: EquivalentGroupView[]; searchedTargets: number };
   initialFilter: HubFilter;
   initialQuery: string;
 }) {
@@ -139,14 +143,20 @@ export function AdviceHub({
             onClick={() => choose(item.key)}
             className={cn("rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors", filter === item.key ? "bg-brand-600 text-white" : "bg-surface-sunken text-text-secondary hover:text-text-primary")}
           >
-            {item.label} <span className="tabular-nums opacity-80">{item.key === "AVOID" ? vigilances.length : item.key === "FAMILIES" ? families.filter((family) => family.status !== "REMOVED").length : counts[item.key]}</span>
+            {item.label} <span className="tabular-nums opacity-80">{item.key === "AVOID"
+              ? vigilances.length
+              : item.key === "FAMILIES"
+                ? families.filter((family) => family.status !== "REMOVED").length
+                : item.key === "EQUIVALENTS"
+                  ? equivalents.groups.reduce((sum, group) => sum + group.items.filter((entry) => entry.status === "ACTIVE").length, 0)
+                  : counts[item.key]}</span>
           </button>
         ))}
       </div>
 
       {filter === "ROBOT" && <VidalBar pendingIds={shown.flatMap((item) => (item.type === "robot" && item.proposal.status === "PENDING" ? [item.proposal.id] : []))} />}
 
-      {medicines.medicines.length > 0 && filter !== "AVOID" && filter !== "FAMILIES" && (
+      {medicines.medicines.length > 0 && filter !== "AVOID" && filter !== "FAMILIES" && filter !== "EQUIVALENTS" && (
         <MedicinePanel
           medicines={medicines.medicines}
           items={items}
@@ -156,7 +166,9 @@ export function AdviceHub({
         />
       )}
 
-      {filter === "FAMILIES" ? (
+      {filter === "EQUIVALENTS" ? (
+        <EquivalentsPanel groups={equivalents.groups} searchedTargets={equivalents.searchedTargets} query={query} />
+      ) : filter === "FAMILIES" ? (
         <FamiliesPanel families={families} onAssociate={(familyId) => setAdding({ kind: "ASSOCIATION", familyId })} />
       ) : filter === "AVOID" ? (
         <AvoidList vigilances={vigilances} />

@@ -1,4 +1,5 @@
 import "server-only";
+import { loadRuleEquivalents } from "@/server/services/advice-equivalents";
 import { prisma } from "@/server/db/client";
 import { runAnalysisPipeline } from "@/core/ai/pipeline";
 import {
@@ -405,7 +406,8 @@ export async function analysePrescription(params: {
   );
   // Le centre de contrôle de PharmaBoost, commun à toutes les officines : les règles supprimées ne se déclenchent nulle
   // part, les conseils ajoutés depuis la console s'ajoutent à ceux du code.
-  const [central, priorityRankings] = await Promise.all([loadCentralAdvice(), loadPriorityRankings()]);
+  // Les équivalents validés (même usage, autre gamme) : une lecture qui échoue ne prive la vente que de ces équivalents.
+  const [central, priorityRankings, ruleEquivalents] = await Promise.all([loadCentralAdvice(), loadPriorityRankings(), loadRuleEquivalents().catch(() => ({}))]);
   // Signaux issus de l'extraction, reconstruits depuis les champs persistés.
   const extractionFindings = evaluateExtractionSafety(
     prescription.lines.map((line) => rebuildExtractedLine(line)),
@@ -448,6 +450,7 @@ export async function analysePrescription(params: {
     associations,
     disabledRuleKeys: central.removed,
     customRules: central.custom,
+    ruleEquivalents,
     priorityRankings,
     // La compréhension a manqué si aucun modèle n'est branché, ou si l'appel a
     // échoué : le moteur a tourné sur les seules règles, et l'issue le dira.
