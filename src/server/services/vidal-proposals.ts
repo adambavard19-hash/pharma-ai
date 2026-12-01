@@ -5,7 +5,15 @@ import type { CatalogProduct } from "@/core/ai/types";
 import { ADVICE_RULES } from "@/core/ai/engines/advice";
 import { robotDrugKey, robotProductKey, selectRobotCandidates, type RobotDrug } from "@/core/ai/robot-suggestion";
 import type { RobotSuggester } from "@/core/ai/providers/anthropic-robot";
-import { VIDAL_PROPOSAL_SYSTEM, blocksProposal, coveredByRules, paraWarnings, vidalContext } from "@/core/vidal/proposals";
+import Anthropic from "@anthropic-ai/sdk";
+import { getEnv } from "@/config/env";
+import { getAIProvider } from "@/server/ai/registry";
+import { ADVICE_VOCABULARY } from "@/core/catalog/product-vocabulary";
+import { parseCustomRuleDefinition, customRuleKey } from "@/core/ai/central-advice";
+import { supportsLowEffort } from "@/core/ai/providers/anthropic-robot";
+import { buildRobotPrompt, type RobotCandidate } from "@/core/ai/robot-suggestion";
+import { ROUTINE_SCHEMA, ROUTINE_TOOL, VIDAL_PROPOSAL_SYSTEM, VIDAL_ROUTINE_SYSTEM, blocksProposal, coveredByRules, paraWarnings, parseRoutine, vidalContext } from "@/core/vidal/proposals";
+import { randomBytes } from "node:crypto";
 import { loadCatalogSnapshot } from "./catalog";
 import { getRobotSuggester } from "./robot-suggestions";
 import { findVidalProducts, vidalAlerts, vidalConfigured, vidalSheet } from "@/server/vidal/facts";
@@ -28,6 +36,7 @@ export type VidalProposalReport = {
   drugsConsidered: number;
   asked: number;
   created: number;
+  routines: number;
   droppedBySafety: string[];
   notInVidal: string[];
   remaining: number;
@@ -100,7 +109,7 @@ export async function prepareVidalProposals(options: { maxDrugs?: number; sugges
 
   const [queue, catalog] = await Promise.all([drugsToPrepare(), sharedCatalog()]);
   const batch = queue.slice(0, Math.max(1, Math.min(options.maxDrugs ?? 6, 20)));
-  const report: VidalProposalReport = { drugsConsidered: batch.length, asked: 0, created: 0, droppedBySafety: [], notInVidal: [], remaining: Math.max(0, queue.length - batch.length), errors: [] };
+  const report: VidalProposalReport = { drugsConsidered: batch.length, asked: 0, created: 0, routines: 0, droppedBySafety: [], notInVidal: [], remaining: Math.max(0, queue.length - batch.length), errors: [] };
 
   for (const { drug, name } of batch) {
     try {
@@ -123,6 +132,8 @@ export async function prepareVidalProposals(options: { maxDrugs?: number; sugges
         continue;
       }
       report.asked += 1;
+      // La routine d'abord (2 à 4 étapes, si elle a du sens) : elle arrive « à relire » dans la console.
+      if (await prepareRoutine(vidalDrug, sheet, candidates).catch((error) => (report.errors.push(`${sheet.name} (routine) : ${error instanceof Error ? error.message : "erreur"}`), false))) report.routines += 1;
       const response = await suggester.suggest({ drug: vidalDrug, candidates, system: VIDAL_PROPOSAL_SYSTEM, context: vidalContext(sheet) });
       if (!response.answered) {
         report.errors.push(`${sheet.name} : ${response.warnings.join(" ")}`);
@@ -203,4 +214,52 @@ async function markDone(drug: RobotDrug, why: string): Promise<void> {
       },
     })
     .catch(() => undefined);
+}
+
+/**
+ * La routine d'un médicament, préparée avec sa fiche VIDAL et les produits réels des stocks. Enregistrée comme un conseil
+ * ajouté NON validé (statut ACTIVE) : il n'est pas au comptoir tant qu'Adam ou Donna ne l'ont pas validé dans la console.
+ */
+async function prepareRoutine(drug: RobotDrug, sheet: NonNullable<Awaited<ReturnType<typeof vidalSheet>>>, candidates: RobotCandidate[]): Promise<boolean> {
+  if (candidates.length < 2 || !drug.atcCode) return false;
+  const ai = getAIProvider();
+  const apiKey = getEnv().ANTHROPIC_API_KEY;
+  if (ai.info.capability !== "LIVE" || !ai.info.id.startsWith("anthropic:") || !apiKey) return false;
+  const model = ai.info.id.slice("anthropic:".length);
+  const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
+  const response = (await client.messages.create({
+    model,
+    max_tokens: 2048,
+    system: VIDAL_ROUTINE_SYSTEM,
+    messages: [{ role: "user", content: `${buildRobotPrompt(drug, candidates)}\n\n${vidalContext(sheet)}` }],
+    tools: [{ name: ROUTINE_TOOL, description: "Enregistre la routine proposée, ou « aucune ».", input_schema: ROUTINE_SCHEMA as never }],
+    tool_choice: { type: "auto" },
+    ...(supportsLowEffort(model) ? { output_config: { effort: "low" } } : {}),
+  } as never)) as { content: { type: string; name?: string; input?: unknown }[] };
+  const block = response.content.find((b) => b.type === "tool_use" && b.name === ROUTINE_TOOL);
+  const routine = parseRoutine(block?.input, new Set(candidates.map((c) => c.shortId)));
+  if (!routine) return false;
+  const vocabulary = new Set(ADVICE_VOCABULARY);
+  const steps = routine.steps.map((step) => {
+    const product = candidates.find((c) => c.shortId === step.id)!;
+    return { label: step.label, category: product.category, tags: product.tags.filter((tag) => vocabulary.has(tag)).slice(0, 6), brand: product.brand, ean: product.ean, productName: product.name };
+  });
+  if (steps.some((step) => step.tags.length === 0)) return false;
+  const parsed = parseCustomRuleDefinition({
+    title: routine.title,
+    kind: "COMFORT",
+    atcPrefixes: [drug.atcCode],
+    therapeuticClasses: [],
+    question: null,
+    shortReason: routine.reason,
+    counterScript: routine.script,
+    patientReason: null,
+    source: `Préparé avec VIDAL (${sheet.name}) : ${sheet.indications.slice(0, 2).join(" ; ")}`.slice(0, 200),
+    safetyNotes: [],
+    medicines: [sheet.name],
+    routine: { steps },
+  });
+  if (!parsed.ok) return false;
+  await prisma.centralAdviceRule.create({ data: { ruleKey: customRuleKey(randomBytes(6).toString("hex")), source: "CUSTOM", status: "ACTIVE", definition: parsed.value as never, decidedByName: "Préparé avec VIDAL" } });
+  return true;
 }

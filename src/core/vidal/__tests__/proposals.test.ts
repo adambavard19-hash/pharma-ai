@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { blocksProposal, coveredByRules, paraWarnings, vidalContext } from "../proposals";
+import { blocksProposal, coveredByRules, paraWarnings, parseRoutine, vidalContext } from "../proposals";
 import { alertsOf, buildSheet } from "../sheet";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8");
@@ -40,5 +40,19 @@ describe("préparation des associations avec VIDAL", () => {
     const sheet = buildSheet({ product: fixture("effluvium-product.xml"), document: fixture("effluvium-document.xml") })!;
     expect(paraWarnings(sheet.monograph)).toMatch(/enceintes/);
     expect(paraWarnings(null)).toBeNull();
+  });
+});
+
+describe("routine préparée avec VIDAL", () => {
+  const ids = new Set(["P01", "P02", "P03"]);
+  it("garde 2 à 4 étapes de la liste, une phrase avec {product}", () => {
+    const ok = parseRoutine({ aucune: false, titre: "Routine nez", raison: "VIDAL : épistaxis", phrase: "Nettoyez avec {product}.", etapes: [{ nom: "Laver", id: "P01" }, { nom: "Protéger", id: "P02" }] }, ids);
+    expect(ok?.steps.map((s) => s.id)).toEqual(["P01", "P02"]);
+  });
+  it("refuse « aucune », une seule étape, un produit hors liste ou une phrase sans {product}", () => {
+    expect(parseRoutine({ aucune: true }, ids)).toBeNull();
+    expect(parseRoutine({ aucune: false, titre: "Routine", raison: "VIDAL : x", phrase: "Avec {product}.", etapes: [{ nom: "Laver", id: "P01" }] }, ids)).toBeNull();
+    expect(parseRoutine({ aucune: false, titre: "Routine", raison: "VIDAL : x", phrase: "Avec {product}.", etapes: [{ nom: "Laver", id: "P01" }, { nom: "Autre", id: "P99" }] }, ids)).toBeNull();
+    expect(parseRoutine({ aucune: false, titre: "Routine", raison: "VIDAL : x", phrase: "Sans produit.", etapes: [{ nom: "Laver", id: "P01" }, { nom: "Hydrater", id: "P02" }] }, ids)).toBeNull();
   });
 });
