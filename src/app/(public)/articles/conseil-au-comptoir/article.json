@@ -2,31 +2,119 @@
   "title": "PharmaBoost, l'IA qui réinvente le conseil au comptoir",
   "subtitle": "Du comptoir jusqu'à la maison : le conseil qui suit le patient et fait grandir toute l'officine.",
   "blocks": [
-    { "type": "lead", "text": "Chaque jour, des ordonnances quittent l'officine **sans le conseil qui aurait tout changé**. Pas par manque de compétence : par manque de temps. Conçu par des pharmaciens, **PharmaBoost** met l'intelligence artificielle au service du geste le plus précieux du métier : **conseiller, puis accompagner le patient jusque chez lui**." },
-
-    { "type": "h", "step": "1", "text": "Au comptoir : le bon conseil en une seconde" },
-    { "type": "p", "text": "Le pharmacien scanne la boîte ou l'ordonnance, comme d'habitude. **En une seconde**, PharmaBoost affiche sur l'écran du comptoir le conseil associé :" },
-    { "type": "ul", "items": ["**un probiotique** avec un antibiotique ;", "**un lavage de nez** avec un traitement du rhume ;", "**une protection solaire** avec un traitement qui sensibilise la peau au soleil."] },
-    { "type": "p", "text": "La **phrase à dire** est prête, les **précautions** sont rappelées, et seul un produit **en stock** est proposé. Chaque conseil est **validé par des pharmaciens** et vérifié par une base de données médicamenteuse de référence. **L'IA propose, le pharmacien décide.**" },
-    { "type": "img", "src": "comment-ca-marche.png", "alt": "Comment ça marche : le pharmacien scanne, le conseil validé s'affiche, le patient repart avec son bilan.", "caption": "Un scan, un conseil validé, un patient mieux accompagné." },
-
-    { "type": "h", "step": "2", "text": "Après la vente : le conseil suit le patient" },
-    { "type": "p", "text": "Le patient ne repart pas seulement avec un sac. À la fin de la vente, il reçoit par e-mail son **bilan conseil** : ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Puis, **quelques jours avant la fin de sa cure**, un rappel l'invite à revenir dans sa pharmacie." },
-    { "type": "img", "src": "parcours-du-patient.png", "alt": "Le parcours du patient : au comptoir, le bilan conseil, l'application, le rappel de fin de cure, puis le retour en pharmacie.", "caption": "Du comptoir à la maison, puis le retour en pharmacie : le suivi ne s'arrête plus à la porte." },
-
-    { "type": "h", "step": "3", "text": "À la maison : la pharmacie dans la poche" },
-    { "type": "p", "text": "Avec l'**application gratuite PharmaBoost**, disponible sur l'App Store, le patient peut :" },
-    { "type": "ul", "items": ["**scanner une boîte** et comprendre son traitement en clair ;", "**lire sa prise de sang** : chaque analyse placée sur le corps, ce qui va et ce qui est à montrer au médecin ;", "**ranger son armoire à pharmacie** et repérer les boîtes périmées ;", "**retrouver sa pharmacie** et garder le lien avec son équipe."] },
-    { "type": "img", "src": "pour-les-patients.png", "alt": "L'application PharmaBoost : bilan conseil, scanner une boîte, prise de sang en clair, sa pharmacie toujours proche.", "caption": "L'application PharmaBoost, gratuite pour les patients." },
-
-    { "type": "h", "text": "Toute l'officine y gagne" },
-    { "type": "ul", "items": ["**Le titulaire** voit enfin son chiffre d'affaires conseil : conseils proposés, acceptés, ventes, collaborateur par collaborateur, avec un bilan chaque semaine.", "**L'équipe** conseille avec assurance, même en début de carrière, portée par des challenges et une fiche « Conseiller certifié ».", "**Les laboratoires partenaires** sont proposés au bon moment, quand ils répondent vraiment au besoin du patient, avec des résultats mesurés."] },
-    { "type": "img", "src": "toute-l-officine-y-gagne.png", "alt": "Le titulaire, l'équipe, les patients et les partenaires : toute l'officine y gagne.", "caption": "Un seul logiciel, quatre gagnants." },
-
-    { "type": "h", "text": "Le but : un patient mieux soigné, qui revient" },
-    { "type": "goal", "text": "Faire de chaque passage au comptoir **le début d'un vrai suivi**. Un patient mieux conseillé, qui comprend son traitement et **revient dans sa pharmacie**. Une équipe fière de conseiller. **Une officine qui grandit.**" },
-    { "type": "small", "text": "Aucune donnée de santé du patient n'est conservée. PharmaBoost s'installe en quelques minutes sur le poste de caisse, sans changer les habitudes de l'équipe." },
-    { "type": "final", "text": "Le conseil est l'avenir du métier. PharmaBoost le rend possible, à chaque ordonnance." }
+    {
+      "type": "lead",
+      "text": "Chaque jour, des ordonnances quittent l'officine **sans le conseil qui aurait tout changé**. Pas par manque de compétence : par manque de temps. Conçu par des pharmaciens, **PharmaBoost** met l'intelligence artificielle au service du geste le plus précieux du métier : **conseiller, puis accompagner le patient jusque chez lui**."
+    },
+    {
+      "type": "h",
+      "step": "1",
+      "text": "Au comptoir : le conseil et la routine, en une seconde"
+    },
+    {
+      "type": "p",
+      "text": "Le pharmacien scanne la boîte ou l'ordonnance, comme d'habitude. **En une seconde**, PharmaBoost affiche sur l'écran du comptoir le **conseil associé** : par exemple, **un probiotique adapté en association avec un antibiotique**."
+    },
+    {
+      "type": "p",
+      "text": "Et PharmaBoost va plus loin : à partir d'**un seul médicament scanné**, il construit **une routine complète**. Sous **isotrétinoïne**, par exemple :"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "**nettoyer** avec un nettoyant doux ;",
+        "**hydrater et réparer** une peau qui s'assèche ;",
+        "**traiter les boutons** en douceur ;",
+        "**protéger** avec une très haute protection solaire, sans oublier **un baume pour les lèvres**."
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Le conseil associé comme chaque produit de la routine sont **pris dans le stock de la pharmacie**. C'est ce qui rend PharmaBoost **unique**."
+    },
+    {
+      "type": "p",
+      "text": "La **phrase à dire** est prête et les **précautions** sont rappelées. Chaque conseil est **validé par des pharmaciens** et vérifié par une base de données médicamenteuse de référence. **L'IA propose, le pharmacien décide.**"
+    },
+    {
+      "type": "img",
+      "src": "comment-ca-marche.png",
+      "alt": "Comment ça marche : le pharmacien scanne, le conseil validé s'affiche, le patient repart avec son bilan.",
+      "caption": "Un scan, un conseil validé, un patient mieux accompagné."
+    },
+    {
+      "type": "h",
+      "step": "2",
+      "text": "Après la vente : le conseil suit le patient"
+    },
+    {
+      "type": "p",
+      "text": "Le patient ne repart pas seulement avec un sac. À la fin de la vente, il reçoit son **bilan conseil** : **imprimé au comptoir**, ou **par e-mail** s'il le souhaite. Il y retrouve ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Et s'il a laissé son e-mail, **quelques jours avant la fin de sa cure**, un rappel l'invite à revenir dans sa pharmacie."
+    },
+    {
+      "type": "img",
+      "src": "parcours-du-patient.png",
+      "alt": "Le parcours du patient : au comptoir, le bilan conseil, l'application, le rappel de fin de cure, puis le retour en pharmacie.",
+      "caption": "Du comptoir à la maison, puis le retour en pharmacie : le suivi ne s'arrête plus à la porte."
+    },
+    {
+      "type": "h",
+      "step": "3",
+      "text": "À la maison : la pharmacie dans la poche"
+    },
+    {
+      "type": "p",
+      "text": "Avec l'**application gratuite PharmaBoost**, disponible sur l'App Store, le patient peut :"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "**scanner une boîte** et comprendre son traitement en clair ;",
+        "**lire sa prise de sang** : chaque analyse placée sur le corps, ce qui va et ce qui est à montrer au médecin ;",
+        "**ranger son armoire à pharmacie** et repérer les boîtes périmées ;",
+        "**retrouver sa pharmacie** et garder le lien avec son équipe."
+      ]
+    },
+    {
+      "type": "img",
+      "src": "pour-les-patients.png",
+      "alt": "L'application PharmaBoost : bilan conseil, scanner une boîte, prise de sang en clair, sa pharmacie toujours proche.",
+      "caption": "L'application PharmaBoost, gratuite pour les patients."
+    },
+    {
+      "type": "h",
+      "text": "Toute l'officine y gagne"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "**Le titulaire** mesure enfin le chiffre d'affaires dégagé par les produits conseils : conseils proposés, acceptés, ventes, collaborateur par collaborateur, avec un bilan chaque semaine.",
+        "**L'équipe** conseille avec assurance, même en début de carrière, portée par des challenges laboratoires et une fiche « Conseiller certifié ».",
+        "**Les laboratoires partenaires** sont proposés au bon moment, quand ils répondent vraiment au besoin du patient, avec des résultats mesurés."
+      ]
+    },
+    {
+      "type": "img",
+      "src": "toute-l-officine-y-gagne.png",
+      "alt": "Le titulaire, l'équipe, les patients et les partenaires : toute l'officine y gagne.",
+      "caption": "Un seul logiciel, quatre gagnants."
+    },
+    {
+      "type": "h",
+      "text": "Le but : un patient mieux soigné, qui revient"
+    },
+    {
+      "type": "goal",
+      "text": "Faire de chaque passage au comptoir **le début d'un vrai suivi**. Un patient mieux conseillé, qui comprend son traitement et **revient dans sa pharmacie**. Une équipe fière de conseiller. **Une officine qui grandit.**"
+    },
+    {
+      "type": "small",
+      "text": "Aucune donnée de santé du patient n'est conservée. PharmaBoost s'installe en quelques minutes sur le poste de caisse, sans changer les habitudes de l'équipe."
+    },
+    {
+      "type": "final",
+      "text": "Le conseil est l'avenir du métier. PharmaBoost le rend possible, à chaque ordonnance."
+    }
   ],
   "cta": "Découvrez PharmaBoost et réservez votre démonstration",
   "url": "https://pharmaboost.app/decouvrir"
