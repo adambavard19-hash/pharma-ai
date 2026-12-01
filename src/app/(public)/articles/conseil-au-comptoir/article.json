@@ -4,7 +4,7 @@
   "blocks": [
     {
       "type": "lead",
-      "text": "Chaque jour, des ordonnances quittent l'officine **sans le conseil qui aurait tout changé**. Pas par manque de compétence : par manque de temps. Conçu par des pharmaciens, **PharmaBoost** met l'intelligence artificielle au service du geste le plus précieux du métier : **conseiller, puis accompagner le patient jusque chez lui**."
+      "text": "Chaque jour, des ordonnances quittent l'officine **sans le conseil qui aurait tout changé**, faute de temps. Conçu par des pharmaciens, **PharmaBoost** met l'intelligence artificielle au service du geste le plus précieux du métier : **conseiller, puis accompagner le patient jusque chez lui**."
     },
     {
       "type": "h",
@@ -30,11 +30,24 @@
     },
     {
       "type": "p",
-      "text": "Le conseil associé comme chaque produit de la routine sont **pris dans le stock de la pharmacie**. C'est ce qui rend PharmaBoost **unique**."
+      "text": "Pour choisir **le produit parfait**, PharmaBoost croise en une seconde :"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "**la sécurité du patient** : âge, grossesse, allergies, interactions ;",
+        "**le stock** de la pharmacie, avec les produits en **surstock** ou en **date courte** à écouler ;",
+        "**les laboratoires et gammes préférés du titulaire** et les **challenges laboratoires** en cours ;",
+        "**la marge** de chaque produit."
+      ]
     },
     {
       "type": "p",
-      "text": "La **phrase à dire** est prête et les **précautions** sont rappelées. Chaque conseil est **validé par des pharmaciens** et vérifié par une base de données médicamenteuse de référence. **L'IA propose, le pharmacien décide.**"
+      "text": "Résultat : **le conseil parfait, en une seconde**. C'est ce qui rend PharmaBoost **unique**."
+    },
+    {
+      "type": "p",
+      "text": "La **phrase à dire** est prête. Chaque conseil est **validé par des pharmaciens** et vérifié par une base de données médicamenteuse de référence. **L'IA propose, le pharmacien décide.**"
     },
     {
       "type": "img",
@@ -49,7 +62,7 @@
     },
     {
       "type": "p",
-      "text": "Le patient ne repart pas seulement avec un sac. À la fin de la vente, il reçoit son **bilan conseil** : **imprimé au comptoir**, ou **par e-mail** s'il le souhaite. Il y retrouve ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Et s'il a laissé son e-mail, **quelques jours avant la fin de sa cure**, un rappel l'invite à revenir dans sa pharmacie."
+      "text": "À la fin de la vente, le patient reçoit son **bilan conseil** : **imprimé au comptoir**, ou **par e-mail** s'il le souhaite. Il y retrouve ses produits, **pourquoi** ils lui ont été proposés et **comment les prendre**. Et s'il a laissé son e-mail, **quelques jours avant la fin de sa cure**, un rappel l'invite à revenir dans sa pharmacie."
     },
     {
       "type": "img",
