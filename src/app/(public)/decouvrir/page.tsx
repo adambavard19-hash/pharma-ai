@@ -124,6 +124,16 @@ export default async function SitePage() {
           <p className="mt-6 max-w-2xl text-[18px] leading-7 text-text-secondary md:text-[21px] md:leading-8">
             À chaque boîte scannée, PharmaBoost montre à votre équipe les conseils à proposer et la routine complète, avec les produits de votre stock. Plus de conseils vendus, sans changer votre logiciel.
           </p>
+          {/* Ce qui rassure le pharmacien (fondateur, 1er déc. 2026) : VIDAL est branché (contrat éditeur de l'API). Pas de logo VIDAL sans
+              leur accord écrit ; « partenaire » non plus : PharmaBoost est client de leur API. */}
+          <ul className="mt-6 flex flex-wrap justify-center gap-2">
+            {["Base médicamenteuse VIDAL intégrée", "Conseils validés par des pharmaciens", "Aucune donnée de santé conservée"].map((item) => (
+              <li key={item} className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-3.5 py-1.5 text-[13.5px] font-semibold text-text-primary backdrop-blur-md dark:border-border-subtle dark:bg-surface-card">
+                <ShieldCheck className="size-4 text-brand-600" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
           {/* Plus de boutons sous le texte du héros (fondateur, 5 nov. 2026) : la vidéo vient juste après. */}
         </div>
         {/* La présentation se lance seule sous le héros, sans le son (fondateur, 20 oct. 2026, d'après limova.ai). */}
