@@ -77,6 +77,9 @@ const envSchema = z.object({
   DRUG_KNOWLEDGE_PROVIDER: z.enum(["local-demo", "bdpm", "custom"]).default("local-demo"),
 
   ANTHROPIC_API_KEY: z.string().optional(),
+  /** Accès à l'API VIDAL (contrat éditeur, 1er déc. 2026). Absents : Vidal n'est pas interrogé, rien d'autre ne change. */
+  VIDAL_APP_ID: z.string().optional(),
+  VIDAL_APP_KEY: z.string().optional(),
   /** Modèle de vision utilisé pour lire une ordonnance photographiée. */
   OCR_MODEL: z.string().default("claude-opus-5"),
   /** Modèle utilisé pour comprendre le traitement (classification, besoins). */

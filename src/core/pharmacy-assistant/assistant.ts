@@ -52,6 +52,31 @@ const ALL_TOOLS: (PharmacyToolDefinition & { requires?: keyof Omit<PharmacyViewe
     },
   },
   {
+    name: "vidal_fiche",
+    description:
+      "La fiche VIDAL d'un médicament ou d'un produit de parapharmacie (nom, EAN ou CIP) : composition, classe et code ATC, voies d'administration, indications, contre-indications, effets indésirables, interactions alimentaires, statut (liste, remboursement, sans ordonnance) ; pour la parapharmacie, la fiche texte VIDAL (composition, propriétés, conseils d'utilisation, précautions, grossesse). Seule source pour répondre à une question sur un médicament ou un produit (« le Diprostène, c'est quoi ? », « Effluvium pendant la grossesse ? »).",
+    input_schema: {
+      type: "object",
+      properties: {
+        produit: { type: "string", description: "Nom du médicament ou du produit, ou son EAN/CIP (2 caractères au moins)." },
+        notice_complete: { type: "boolean", description: "Vrai pour lire aussi la fiche texte VIDAL d'un médicament (plus long). La parapharmacie l'a toujours." },
+      },
+      required: ["produit"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "vidal_interactions",
+    description:
+      "Vérifie avec VIDAL si plusieurs médicaments ou produits pris ENSEMBLE posent problème : interactions médicamenteuses (thésaurus de l'ANSM, avec le niveau : contre-indication, association déconseillée, précaution d'emploi, à prendre en compte), redondances, interactions alimentaires. Aucune donnée de patient n'est envoyée. Attention : VIDAL ne range pas la composition de la parapharmacie et des compléments ; pour eux, « aucune interaction trouvée » ne veut PAS dire « sans risque ».",
+    input_schema: {
+      type: "object",
+      properties: { produits: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 10, description: "Les noms (ou EAN/CIP) des médicaments et produits à vérifier ensemble." } },
+      required: ["produits"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "ma_journee",
     description:
       "La journée de la personne connectée en un appel : ses chiffres du jour au comptoir (délivrances arrivées du scan, conseils acceptés et refusés, ventes enregistrées et montant attribué), l'état de ses comptoirs, ses dernières ventes (heure, étape, nombre de produits — jamais de patient ni de contenu d'ordonnance), ce que le robot signale (alertes), la formation en cours. À appeler pour « résume ma journée », « quoi de neuf », « qu'est-ce que je dois faire ».",
@@ -97,6 +122,8 @@ export const PHARMACY_TOOL_NAMES = ALL_TOOLS.map((tool) => tool.name);
 
 export const PHARMACY_TOOL_LABELS: Record<string, string> = {
   conseil_comptoir: "Je cherche le conseil dans votre stock…",
+  vidal_fiche: "Je lis la fiche VIDAL…",
+  vidal_interactions: "Je vérifie les interactions avec VIDAL…",
   ma_journee: "Je fais le tour de ta journée…",
   conseils_et_ventes: "Je compte les conseils et les ventes…",
   challenges: "Je regarde les challenges…",
@@ -120,6 +147,8 @@ Comment travailler :
 
 Santé et sécurité :
 - Tu ne donnes AUCUN conseil médical de toi-même : ni produit, ni posologie, ni interaction, ni diagnostic tirés de tes connaissances.
+- Pour toute question sur un médicament ou un produit (ce que c'est, sa classe, sa forme, ses contre-indications, la grossesse, ses effets indésirables, une interaction), appelle vidal_fiche ou vidal_interactions et réponds UNIQUEMENT avec ce qu'ils renvoient, en terminant par « Source : VIDAL » et la date de la base. Si VIDAL ne répond pas ou ne contient pas l'information, dis-le, sans compléter de mémoire.
+- Pour la parapharmacie et les compléments, VIDAL ne détecte pas les interactions : ne dis jamais « aucune interaction » pour eux ; cite plutôt les précautions de leur fiche et renvoie au pharmacien.
 - Le conseil au comptoir passe UNIQUEMENT par l'outil conseil_comptoir (s'il t'est proposé) : quand le pharmacien décrit ce que demande un patient (« le patient a mal à la gorge », « il tousse », « conseil pour un voyage »), appelle-le. Remplis l'âge, la grossesse, l'allaitement et les traitements SEULEMENT s'ils sont dits dans la phrase ; ne suppose rien. N'y mets jamais de nom ni rien qui identifie le patient.
 - Présente sa réponse telle quelle, en clair : d'abord l'orientation vers un médecin si l'outil la demande, puis les questions à poser, puis les produits proposés (nom, raison, prix, stock, lien de la fiche s'il y en a un). N'ajoute aucun produit, aucune posologie, aucune explication médicale qui n'est pas dans sa réponse. S'il ne propose rien, dis-le simplement. Rappelle en une phrase que la décision revient au pharmacien.
 - Si l'outil conseil_comptoir ne t'est pas proposé, réponds que les conseils de PharmaBoost apparaissent au comptoir, au scan, et que la décision revient au pharmacien.

@@ -11,6 +11,7 @@ import { loadRobotAlerts, type AlertViewer } from "@/server/services/robot-alert
 import { clampDays, PHARMACY_TOOL_NAMES, pharmacyToolsFor, type PharmacyViewer } from "@/core/pharmacy-assistant/assistant";
 import { ordonnanceTitle } from "@/core/counter/dashboard";
 import { adviseCounterRequest } from "@/server/services/counter-request";
+import { findVidalProducts, vidalAlerts, vidalConfigured, vidalSheet } from "@/server/vidal/facts";
 
 /**
  * Les outils du robot du logiciel officine : LECTURE SEULE, et toujours par la PORTÉE DE LA SESSION (officine active,
@@ -201,8 +202,58 @@ async function conseilComptoir(ctx: PharmacyToolContext, input: Input): Promise<
   };
 }
 
+const NOT_CONFIGURED = { erreur: "VIDAL n'est pas branché sur ce serveur." };
+
+/** La fiche VIDAL du premier produit trouvé, et les autres produits du même nom pour lever un doute. */
+async function vidalFiche(_ctx: PharmacyToolContext, input: Input): Promise<ToolOutput> {
+  if (!vidalConfigured()) return NOT_CONFIGURED;
+  const text = str(input.produit);
+  if (!text || text.length < 2) return { erreur: "Donne le nom du produit, ou son EAN/CIP." };
+  const hits = await findVidalProducts(text);
+  if (hits.length === 0) return { trouve: false, message: `VIDAL ne connaît aucun produit « ${text} ».` };
+  const sheet = await vidalSheet(hits[0].vidalId, { withDocument: input.notice_complete === true });
+  if (!sheet) return { erreur: "Fiche VIDAL illisible pour l'instant." };
+  return {
+    produit: sheet.name,
+    type: sheet.kind === "MEDICAMENT" ? "médicament" : sheet.kind === "PARAPHARMACIE" ? "parapharmacie / complément" : "autre",
+    composition: sheet.composition,
+    statut: [sheet.marketStatus, sheet.list, sheet.withoutPrescription ? "sans ordonnance" : null, sheet.refundRate ? `remboursé ${sheet.refundRate}` : null].filter(Boolean).join(" · ") || null,
+    code_atc: sheet.atc ? `${sheet.atc.code} · ${sheet.atc.label}` : null,
+    classes: sheet.classes,
+    voies: sheet.routes,
+    indications: sheet.indications,
+    contre_indications: sheet.contraindications.map((c) => `${c.label}${c.absolute ? "" : " (relative)"}`),
+    effets_indesirables: sheet.sideEffects,
+    interactions_alimentaires: sheet.foodInteractions,
+    fiche_texte: sheet.monograph,
+    autres_produits_du_meme_nom: hits.slice(1).map((hit) => hit.name),
+    source: `VIDAL${sheet.baseDate ? `, base du ${sheet.baseDate.split("-").reverse().join("/")}` : ""}`,
+  };
+}
+
+async function vidalInteractions(_ctx: PharmacyToolContext, input: Input): Promise<ToolOutput> {
+  if (!vidalConfigured()) return NOT_CONFIGURED;
+  const names = Array.isArray(input.produits) ? [...new Set(input.produits.map(str).filter((n): n is string => Boolean(n)))].slice(0, 10) : [];
+  if (names.length < 2) return { erreur: "Donne au moins deux produits." };
+  const resolved = await Promise.all(names.map(async (name) => ({ name, hit: (await findVidalProducts(name, 1))[0] ?? null })));
+  const found = resolved.filter((r) => r.hit);
+  const sheets = await Promise.all(found.map((r) => vidalSheet(r.hit!.vidalId).catch(() => null)));
+  const alerts = found.length >= 2 ? await vidalAlerts(found.map((r) => r.hit!.vidalId)) : [];
+  return {
+    produits_reconnus: found.map((r, i) => ({ demande: r.name, vidal: r.hit!.name, parapharmacie: sheets[i]?.kind === "PARAPHARMACIE" })),
+    non_trouves: resolved.filter((r) => !r.hit).map((r) => r.name),
+    alertes: alerts.slice(0, 15).map((alert) => ({ titre: alert.title, niveau: alert.level, gravite: alert.severity, detail: alert.text.slice(0, 600), source: alert.source })),
+    attention: sheets.some((sheet) => sheet?.kind === "PARAPHARMACIE")
+      ? "VIDAL ne range pas la composition de la parapharmacie : ses interactions ne sont pas vérifiées ici."
+      : null,
+    source: "VIDAL",
+  };
+}
+
 const HANDLERS: Record<string, (ctx: PharmacyToolContext, input: Input) => Promise<ToolOutput>> = {
   conseil_comptoir: conseilComptoir,
+  vidal_fiche: vidalFiche,
+  vidal_interactions: vidalInteractions,
   ma_journee: maJournee,
   conseils_et_ventes: conseilsEtVentes,
   challenges,

@@ -1,0 +1,53 @@
+import "server-only";
+import { alertsOf, alertsRequest, buildSheet, hitsOf, rankHits, type VidalAlert, type VidalHit, type VidalSheet } from "@/core/vidal/sheet";
+import { vidalConfigured, vidalGet, vidalPost } from "./client";
+
+/**
+ * Les faits VIDAL dont PharmaBoost a besoin : trouver un produit (nom, EAN, CIP), lire sa fiche, analyser une liste de
+ * produits (interactions). Une lecture qui échoue rend `null` ou une liste vide : jamais une donnée inventée.
+ */
+
+export { vidalConfigured };
+
+const CODE = /^\d{7,13}$/;
+
+/** Les produits VIDAL d'un nom ou d'un code (EAN, CIP13, CIP7). Médicaments ET parapharmacie. */
+export async function findVidalProducts(text: string, limit = 8): Promise<VidalHit[]> {
+  const query = text.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (query.length < 2) return [];
+  if (CODE.test(query.replace(/\s/g, ""))) return hitsOf(await vidalGet(`/rest/api/search?code=${query.replace(/\s/g, "")}`)).slice(0, limit);
+  const encoded = encodeURIComponent(query);
+  const [drugs, all] = await Promise.all([
+    vidalGet(`/rest/api/products?q=${encoded}`).then(hitsOf, () => []),
+    vidalGet(`/rest/api/search?q=${encoded}`).then(hitsOf, () => []),
+  ]);
+  const seen = new Set<string>();
+  return rankHits(query, [...drugs, ...all].filter((hit) => !seen.has(hit.vidalId) && seen.add(hit.vidalId))).slice(0, limit);
+}
+
+/** La fiche VIDAL d'un produit. La fiche texte (notice VIDAL) est lue pour la parapharmacie, ou sur demande. */
+export async function vidalSheet(vidalId: string, options: { withDocument?: boolean } = {}): Promise<VidalSheet | null> {
+  if (!/^\d+$/.test(vidalId)) return null;
+  const base = `/rest/api/product/${vidalId}`;
+  const optional = (path: string) => vidalGet(path).catch(() => null);
+  const product = await vidalGet(base);
+  const isDrug = /<vidal:itemType[^>]*>VIDAL</.test(product);
+  const [atc, classification, routes, indications, contraindications, sideEffects, foodInteractions, document] = await Promise.all([
+    optional(`${base}/atc-classification`),
+    optional(`${base}/vidal-classification`),
+    optional(`${base}/routes`),
+    optional(`${base}/indications`),
+    optional(`${base}/contraindications`),
+    isDrug ? optional(`${base}/side-effects`) : Promise.resolve(null),
+    optional(`${base}/food-interactions`),
+    !isDrug || options.withDocument ? optional(`${base}/documents/opt`) : Promise.resolve(null),
+  ]);
+  return buildSheet({ product, atc, classification, routes, indications, contraindications, sideEffects, foodInteractions, document });
+}
+
+/** Les alertes VIDAL d'une liste de produits, pris ensemble (interactions, redondances…). Aucune donnée de patient. */
+export async function vidalAlerts(vidalIds: string[]): Promise<VidalAlert[]> {
+  const ids = [...new Set(vidalIds.filter((id) => /^\d+$/.test(id)))].slice(0, 20);
+  if (ids.length < 2) return [];
+  return alertsOf(await vidalPost("/rest/api/alerts", alertsRequest(ids)));
+}

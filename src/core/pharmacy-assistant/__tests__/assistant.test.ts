@@ -7,9 +7,9 @@ const VIEWER: PharmacyViewer = { role: "VIEWER", manageTeam: false, teamPerforma
 
 describe("le robot de l'officine", () => {
   it("ne propose au modèle que les outils permis par le rôle", () => {
-    expect(pharmacyToolsFor(OWNER).map((t) => t.name)).toEqual(["conseil_comptoir", "ma_journee", "conseils_et_ventes", "challenges", "dates_courtes", "stock_produit", "equipe"]);
+    expect(pharmacyToolsFor(OWNER).map((t) => t.name)).toEqual(["conseil_comptoir", "vidal_fiche", "vidal_interactions", "ma_journee", "conseils_et_ventes", "challenges", "dates_courtes", "stock_produit", "equipe"]);
     expect(pharmacyToolsFor(TECH).map((t) => t.name)).not.toContain("equipe");
-    expect(pharmacyToolsFor(VIEWER).map((t) => t.name)).toEqual(["ma_journee", "conseils_et_ventes", "challenges"]);
+    expect(pharmacyToolsFor(VIEWER).map((t) => t.name)).toEqual(["vidal_fiche", "vidal_interactions", "ma_journee", "conseils_et_ventes", "challenges"]);
   });
 
   it("aucun outil ne prend d'officine ni de personne en paramètre", () => {
