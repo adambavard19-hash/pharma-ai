@@ -133,7 +133,7 @@ export function ProposalCard({ proposal }: { proposal: RobotProposalCard }) {
 function SimilarProducts({ proposal }: { proposal: RobotProposalCard }) {
   const [pending, startTransition] = useTransition();
   const { push } = useToast();
-  const { searched, items } = proposal.equivalents;
+  const { searched, items } = proposal.equivalents ?? { searched: false, items: [] };
   const kept = items.filter((item) => item.kept).length;
   const search = () =>
     startTransition(async () => {
