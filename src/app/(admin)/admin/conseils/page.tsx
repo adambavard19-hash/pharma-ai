@@ -31,6 +31,9 @@ const lines = (entries: EditHistoryEntry[] | undefined): HistoryLine[] => (entri
  * Tout ce qui se décide ici vaut pour TOUTES les pharmacies, celles qui existent et celles à venir, dès la vente suivante.
  * Les titulaires, eux, ne voient rien de tout cela : leur espace ne garde que les associations qu'ils écrivent pour eux.
  */
+/** « Préparer des suggestions avec VIDAL » lit VIDAL et le modèle pour plusieurs médicaments : jusqu'à cinq minutes. */
+export const maxDuration = 300;
+
 export default async function AdminAdvicePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePlatformSession();
   const query = await searchParams;

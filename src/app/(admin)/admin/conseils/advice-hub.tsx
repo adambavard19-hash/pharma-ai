@@ -21,6 +21,7 @@ import { AvoidList } from "./avoid-list";
 import { FamiliesPanel } from "./families-panel";
 import type { FamilyView } from "@/server/services/trigger-families";
 import { MedicinePanel } from "./medicine-panel";
+import { VidalBar } from "./vidal-bar";
 
 export type HubItem = { facets: HubFacets } & ({ type: "rule"; rule: RuleCard } | { type: "association"; association: AssociationCard } | { type: "robot"; proposal: RobotProposalCard });
 
@@ -142,6 +143,8 @@ export function AdviceHub({
           </button>
         ))}
       </div>
+
+      {filter === "ROBOT" && <VidalBar pendingIds={shown.flatMap((item) => (item.type === "robot" && item.proposal.status === "PENDING" ? [item.proposal.id] : []))} />}
 
       {medicines.medicines.length > 0 && filter !== "AVOID" && filter !== "FAMILIES" && (
         <MedicinePanel

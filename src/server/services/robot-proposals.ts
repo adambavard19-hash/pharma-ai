@@ -61,8 +61,9 @@ const factsOf = (row: Row): RobotProposalFacts => ({
 
 export async function listRobotProposals(): Promise<{ pending: RobotProposalView[]; recent: RobotProposalView[] }> {
   const [pending, recent] = await Promise.all([
-    prisma.robotRuleProposal.findMany({ where: { status: "PENDING" }, orderBy: [{ occurrences: "desc" }, { createdAt: "asc" }], take: 200 }),
-    prisma.robotRuleProposal.findMany({ where: { status: { not: "PENDING" } }, orderBy: { decidedAt: "desc" }, take: 30 }),
+    prisma.robotRuleProposal.findMany({ where: { status: "PENDING" }, orderBy: [{ occurrences: "desc" }, { createdAt: "asc" }], take: 1000 }),
+    // « aucun » : une famille que la préparation VIDAL a examinée sans rien trouver (vidal-proposals.ts) — pas une proposition.
+    prisma.robotRuleProposal.findMany({ where: { status: { not: "PENDING" }, productKey: { not: "aucun" } }, orderBy: { decidedAt: "desc" }, take: 30 }),
   ]);
   const pharmacyIds = [...new Set(pending.flatMap((row) => row.pharmacyIds))];
   const [pharmacies, feedback] = await Promise.all([

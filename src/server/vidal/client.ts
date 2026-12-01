@@ -52,6 +52,8 @@ function withKeys(path: string): string {
 
 async function call(path: string, init: RequestInit & { next?: { revalidate: number } }): Promise<string> {
   const response = await fetch(withKeys(path), { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  // 204 : aucun résultat (un code-barres que VIDAL ne connaît pas). Un flux vide, pas une erreur.
+  if (response.status === 204) return '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>';
   const body = await response.text();
   // VIDAL répond une page HTML « Oops » (statut 200 parfois) quand la requête est mal formée.
   if (!response.ok || !body.trimStart().startsWith("<?xml")) throw new VidalError(`VIDAL ${response.status} sur ${path.split("?")[0]}`);

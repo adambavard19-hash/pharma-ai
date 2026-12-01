@@ -22,7 +22,14 @@ import {
  * réponse sans outil est traitée comme un échec, jamais comme « aucun produit ».
  */
 
-export type RobotSuggestionRequest = { drug: RobotDrug; candidates: RobotCandidate[] };
+export type RobotSuggestionRequest = {
+  drug: RobotDrug;
+  candidates: RobotCandidate[];
+  /** Une autre consigne (la préparation des suggestions à partir de VIDAL, hors comptoir). */
+  system?: string;
+  /** Ce qu'on sait de plus sur le médicament (sa fiche VIDAL), ajouté après la liste. */
+  context?: string;
+};
 
 export type RobotSuggestionResponse = {
   /** Le modèle a répondu par l'outil. Faux (refus, texte libre, réponse tronquée) : un échec, pas « aucun produit ». */
@@ -87,8 +94,8 @@ export class AnthropicRobotSuggester implements RobotSuggester {
     const response = await this.create({
       model: this.model,
       max_tokens: 2048,
-      system: ROBOT_SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildRobotPrompt(request.drug, request.candidates) }],
+      system: request.system ?? ROBOT_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: request.context ? `${buildRobotPrompt(request.drug, request.candidates)}\n\n${request.context}` : buildRobotPrompt(request.drug, request.candidates) }],
       tools: [
         {
           name: ROBOT_TOOL_NAME,
