@@ -35,7 +35,7 @@ export async function countAppStats(now = new Date()): Promise<AppStats> {
   return { downloads, downloadsToday, activeWeek, spaces, spacesToday };
 }
 
-export type AppSpaceRow = { id: string; email: string; createdAt: Date; lastSeenAt: Date | null; pharmacy: string | null; pharmacyCity: string | null; declaredPharmacy: string | null; plan: string; offers: boolean };
+export type AppSpaceRow = { id: string; email: string; firstName: string | null; postalCode: string | null; ageRange: string | null; createdAt: Date; lastSeenAt: Date | null; pharmacy: string | null; pharmacyCity: string | null; declaredPharmacy: string | null; plan: string; offers: boolean };
 
 /**
  * Les espaces créés dans l'appli, du plus récent au plus ancien, pour la console du super admin (fondateur, 2 déc. 2026) : l'adresse
@@ -46,7 +46,7 @@ export async function listAppSpaces(limit = 500): Promise<AppSpaceRow[]> {
   const rows = await prisma.appMember.findMany({
     orderBy: { createdAt: "desc" },
     take: limit,
-    select: { id: true, emailCipher: true, emailMasked: true, createdAt: true, lastSeenAt: true, plan: true, offersConsentAt: true, homePharmacy: { select: { name: true, city: true } }, joinRequest: { select: { pharmacyName: true, city: true } } },
+    select: { id: true, firstName: true, postalCode: true, ageRange: true, emailCipher: true, emailMasked: true, createdAt: true, lastSeenAt: true, plan: true, offersConsentAt: true, homePharmacy: { select: { name: true, city: true } }, joinRequest: { select: { pharmacyName: true, city: true } } },
   });
   return rows.map((row) => {
     let email = row.emailMasked;
@@ -58,6 +58,9 @@ export async function listAppSpaces(limit = 500): Promise<AppSpaceRow[]> {
     return {
       id: row.id,
       email,
+      firstName: row.firstName,
+      postalCode: row.postalCode,
+      ageRange: row.ageRange,
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
       pharmacy: row.homePharmacy?.name ?? null,

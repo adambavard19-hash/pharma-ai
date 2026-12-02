@@ -6281,6 +6281,12 @@ model AppMember {
   homePharmacyId  String?
   plan            AppMemberPlan @default(FREE)
   plusSince       DateTime?
+  /// Le profil, facultatif (fondateur, 2 déc. 2026) : pour dire « Bonjour Marie », proposer les pharmacies proches et
+  /// connaître nos utilisateurs. Jamais relié à ce que la personne prend ou scanne (rien de santé chez nous).
+  firstName       String?
+  postalCode      String?
+  /// Une tranche, jamais la date de naissance : « -25 », « 25-44 », « 45-64 », « 65+ ».
+  ageRange        String?
   /// L'accord pour recevoir les offres, donné dans l'appli.
   offersConsentAt DateTime?
   lastSeenAt      DateTime?

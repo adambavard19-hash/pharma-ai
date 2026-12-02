@@ -8,6 +8,7 @@ import { ACCENT, Card, Dna, GRAD, PageTitle, SectionTitle } from "../_components
 import { getAppMember } from "../_components/member";
 import { PharmacyPicker } from "./pharmacy-picker";
 import { AccountActions } from "./account-actions";
+import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
@@ -22,8 +23,8 @@ export default async function MyPharmacyPage({ searchParams }: { searchParams: P
     <div className="relative px-5 pt-4">
       <Dna />
       <div className="relative">
-        <PageTitle sub={member ? `Connecté avec ${member.emailMasked}` : "Votre bilan, vos cures et votre pharmacie, au même endroit."}>Mon espace</PageTitle>
-        {bienvenue && member && <p className="mt-4 rounded-2xl bg-[#E8F3EF] px-4 py-3 text-[13.5px] font-semibold text-[#0B6B5F]">Bienvenue ! Choisissez votre pharmacie pour voir ses offres.</p>}
+        <PageTitle sub={member ? `${member.profile.firstName ? `Bonjour ${member.profile.firstName} · ` : ""}Connecté avec ${member.emailMasked}` : "Votre bilan, vos cures et votre pharmacie, au même endroit."}>Mon espace</PageTitle>
+        {bienvenue && member && <p className="mt-4 rounded-2xl bg-[#E8F3EF] px-4 py-3 text-[13.5px] font-semibold text-[#0B6B5F]">Bienvenue ! Choisissez votre pharmacie pour voir ses offres, et complétez votre profil si vous le souhaitez.</p>}
 
         <Card className="mt-5 text-center">
           <div className="flex justify-center">
@@ -104,6 +105,8 @@ export default async function MyPharmacyPage({ searchParams }: { searchParams: P
               </Link>
             </div>
 
+            <SectionTitle>Mon profil</SectionTitle>
+            <ProfileForm profile={member.profile} />
             <AccountActions offersConsent={member.offersConsent} />
           </>
         )}

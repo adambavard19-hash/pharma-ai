@@ -5,6 +5,7 @@ import { alertNewMember, sendWelcome } from "@/server/services/app-member-emails
 import { prisma } from "@/server/db/client";
 import { getMessagingProvider } from "@/server/ai/registry";
 import { publicUrl } from "@/server/public-url";
+import { AGE_RANGES, type AppProfile } from "@/core/patient-app/profile";
 import { encryptField, decryptField } from "@/server/security/encryption";
 import { createHmac } from "node:crypto";
 import { getEnv } from "@/config/env";
@@ -49,6 +50,7 @@ export type AppMemberView = {
   offersConsent: boolean;
   homePharmacy: { id: string; name: string; city: string | null } | null;
   declared: { pharmacyName: string; city: string; postalCode: string; wantsJoin: boolean } | null;
+  profile: AppProfile;
 };
 
 const MEMBER_SELECT = {
@@ -59,6 +61,9 @@ const MEMBER_SELECT = {
   offersConsentAt: true,
   homePharmacy: { select: { id: true, name: true, city: true, isActive: true, isDemo: true } },
   joinRequest: { select: { pharmacyName: true, city: true, postalCode: true, wantsJoin: true } },
+  firstName: true,
+  postalCode: true,
+  ageRange: true,
 } as const;
 
 type MemberRow = {
@@ -69,6 +74,9 @@ type MemberRow = {
   offersConsentAt: Date | null;
   homePharmacy: { id: string; name: string; city: string | null; isActive: boolean; isDemo: boolean } | null;
   joinRequest: { pharmacyName: string; city: string; postalCode: string; wantsJoin: boolean } | null;
+  firstName: string | null;
+  postalCode: string | null;
+  ageRange: string | null;
 };
 
 function view(row: MemberRow): AppMemberView {
@@ -81,6 +89,7 @@ function view(row: MemberRow): AppMemberView {
     offersConsent: row.offersConsentAt !== null,
     homePharmacy: home ? { id: home.id, name: home.name, city: home.city } : null,
     declared: row.joinRequest,
+    profile: { firstName: row.firstName, postalCode: row.postalCode, ageRange: (AGE_RANGES.some((r) => r.key === row.ageRange) ? row.ageRange : null) as AppProfile["ageRange"] },
   };
 }
 
@@ -225,6 +234,11 @@ export async function declareOutsidePharmacy(memberId: string, input: JoinReques
     prisma.appMember.update({ where: { id: memberId }, data: { homePharmacyId: null } }),
   ]);
   return { ok: true };
+}
+
+/** Le profil facultatif (prénom, code postal, tranche d'âge), relu par `parseAppProfile`. */
+export async function saveAppProfile(memberId: string, profile: AppProfile): Promise<void> {
+  await prisma.appMember.update({ where: { id: memberId }, data: profile });
 }
 
 export async function setOffersConsent(memberId: string, on: boolean): Promise<void> {

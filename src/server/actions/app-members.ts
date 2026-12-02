@@ -16,11 +16,13 @@ import {
   memberFromSession,
   offerCodeState,
   requestAppLogin,
+  saveAppProfile,
   setOffersConsent,
   verifyAppLoginCode,
   type AppMemberView,
 } from "@/server/services/app-members";
 import { PATIENT_APP_LIVE } from "@/core/patient-app/offers";
+import { parseAppProfile } from "@/core/patient-app/profile";
 import { fail, ok, type ActionResult } from "./types";
 
 /**
@@ -93,6 +95,17 @@ export async function declareOutsidePharmacyAction(payload: z.input<typeof decla
   if (!result.ok) return fail(result.error ?? "Enregistrement impossible.");
   refresh();
   return ok(null, parsed.data.wantsJoin ? "Merci ! Nous allons proposer PharmaBoost à votre pharmacie." : "C'est noté.");
+}
+
+/** Le profil facultatif de l'espace : prénom, code postal, tranche d'âge (fondateur, 2 déc. 2026). */
+export async function saveAppProfileAction(payload: { firstName?: string; postalCode?: string; ageRange?: string }): Promise<ActionResult<null>> {
+  const member = await currentMember();
+  if (!member) return fail("Connectez-vous d'abord.");
+  const parsed = parseAppProfile(payload ?? {});
+  if (!parsed.ok) return fail(parsed.error);
+  await saveAppProfile(member.id, parsed.profile);
+  refresh();
+  return ok(null, "C'est enregistré.");
 }
 
 export async function setOffersConsentAction(on: boolean): Promise<ActionResult<null>> {

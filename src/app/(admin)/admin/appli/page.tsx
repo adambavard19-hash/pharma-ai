@@ -4,6 +4,7 @@ import { countAppStats, listAppSpaces } from "@/server/services/app-installs";
 import { AdminPageHeader, AdminSection } from "@/components/admin/page-header";
 import { EmptyState } from "@/components/ui/feedback";
 import { formatDateTime } from "@/lib/format";
+import { AGE_RANGES, ageRangeLabel } from "@/core/patient-app/profile";
 
 export const metadata: Metadata = { title: "Appli PharmaBoost" };
 
@@ -22,6 +23,12 @@ export default async function AppSpacesPage() {
     byPharmacy.set(key, (byPharmacy.get(key) ?? 0) + 1);
   }
   const pharmacies = [...byPharmacy.entries()].sort((a, b) => b[1] - a[1]);
+  // Le département (deux premiers chiffres du code postal) et les tranches d'âge : où l'appli prend, et pour qui.
+  const byDepartment = new Map<string, number>();
+  for (const space of spaces) if (space.postalCode) byDepartment.set(space.postalCode.slice(0, 2), (byDepartment.get(space.postalCode.slice(0, 2)) ?? 0) + 1);
+  const departments = [...byDepartment.entries()].sort((a, b) => b[1] - a[1]);
+  const ages = AGE_RANGES.map((range) => ({ label: range.label, count: spaces.filter((space) => space.ageRange === range.key).length }));
+  const withProfile = spaces.filter((space) => space.postalCode || space.ageRange).length;
   const cards = [
     { label: "Téléchargements", value: stats.downloads, hint: stats.downloadsToday > 0 ? `+${NUMBER.format(stats.downloadsToday)} aujourd’hui` : "téléphones qui ont ouvert l’appli" },
     { label: "Espaces créés", value: stats.spaces, hint: stats.spacesToday > 0 ? `+${NUMBER.format(stats.spacesToday)} aujourd’hui` : "adresse e-mail confirmée" },
@@ -54,16 +61,42 @@ export default async function AppSpacesPage() {
         </AdminSection>
       )}
 
+      {withProfile > 0 && (
+        <AdminSection title="Âge et département" description={`D'après le profil facultatif rempli par ${NUMBER.format(withProfile)} ${withProfile > 1 ? "personnes" : "personne"}.`}>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <ul data-appli-ages="" className="divide-y divide-border-subtle">
+              {ages.map((age) => (
+                <li key={age.label} className="flex justify-between py-2 text-[14px]">
+                  <span className="text-text-primary">{age.label}</span>
+                  <span className="font-semibold tabular-nums">{NUMBER.format(age.count)}</span>
+                </li>
+              ))}
+            </ul>
+            <ul data-appli-departements="" className="divide-y divide-border-subtle">
+              {departments.map(([department, count]) => (
+                <li key={department} className="flex justify-between py-2 text-[14px]">
+                  <span className="text-text-primary">Département {department}</span>
+                  <span className="font-semibold tabular-nums">{NUMBER.format(count)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </AdminSection>
+      )}
+
       <AdminSection title="Les espaces créés" description="Du plus récent au plus ancien.">
         {spaces.length === 0 ? (
           <EmptyState title="Aucun espace pour l'instant" description="Les espaces apparaissent ici dès qu'un patient confirme son adresse dans l'appli." />
         ) : (
           <div className="overflow-x-auto">
-            <table data-appli-espaces="" className="w-full min-w-[640px] text-left text-[13.5px]">
+            <table data-appli-espaces="" className="w-full min-w-[900px] text-left text-[13.5px]">
               <thead className="text-[12px] text-text-tertiary">
                 <tr className="border-b border-border-subtle">
+                  <th className="py-2 pr-4 font-medium">Prénom</th>
                   <th className="py-2 pr-4 font-medium">Adresse e-mail</th>
                   <th className="py-2 pr-4 font-medium">Pharmacie</th>
+                  <th className="py-2 pr-4 font-medium">Code postal</th>
+                  <th className="py-2 pr-4 font-medium">Âge</th>
                   <th className="py-2 pr-4 font-medium">Espace créé le</th>
                   <th className="py-2 pr-4 font-medium">Dernière visite</th>
                   <th className="py-2 font-medium">Offres</th>
@@ -72,7 +105,8 @@ export default async function AppSpacesPage() {
               <tbody className="divide-y divide-border-subtle">
                 {spaces.map((space) => (
                   <tr key={space.id}>
-                    <td className="py-2.5 pr-4 font-medium text-text-primary">{space.email}</td>
+                    <td className="py-2.5 pr-4 font-medium text-text-primary">{space.firstName ?? <span className="text-text-tertiary">—</span>}</td>
+                    <td className="py-2.5 pr-4 text-text-primary">{space.email}</td>
                     <td className="py-2.5 pr-4 text-text-secondary">
                       {space.pharmacy ? (
                         <>
@@ -87,6 +121,8 @@ export default async function AppSpacesPage() {
                         <span className="text-text-tertiary">Pas encore choisie</span>
                       )}
                     </td>
+                    <td className="py-2.5 pr-4 tabular-nums text-text-secondary">{space.postalCode ?? "—"}</td>
+                    <td className="py-2.5 pr-4 text-text-secondary">{ageRangeLabel(space.ageRange) ?? "—"}</td>
                     <td className="py-2.5 pr-4 tabular-nums text-text-secondary">{formatDateTime(space.createdAt)}</td>
                     <td className="py-2.5 pr-4 tabular-nums text-text-secondary">{space.lastSeenAt ? formatDateTime(space.lastSeenAt) : "—"}</td>
                     <td className="py-2.5 text-text-secondary">{space.offers ? "Oui" : "Non"}</td>
