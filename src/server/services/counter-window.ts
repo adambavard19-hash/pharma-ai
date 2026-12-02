@@ -27,6 +27,7 @@ import { counterEmailPurgeCutoff } from "@/core/counter/email-retention";
 import { outcomeOf, type NoticeOutcome } from "@/core/counter/notice";
 import { zonedStartOfDay } from "@/core/performance/periods";
 import { ROLE_LABELS } from "@/server/rbac/permissions";
+import { APP_STORE_URL } from "@/core/patient-app/reviews";
 
 /**
  * La fenêtre du poste de caisse, côté serveur : ce que le pharmacien déclare pendant la vente, et ce qui se passe à « Vente terminée ».
@@ -313,10 +314,13 @@ function leafletForReport(row: { indications: string | null; posology: string | 
  * la règle qui les a proposés est validée par le pharmacien de PharmaBoost ET qu'elle ne peut pas nommer ce qui a été délivré
  * (`patientSafeReason`) : sinon le produit part seul. Le journal des e-mails ne garde que l'adresse masquée.
  */
-type ReportInput = { agent: AgentContext; prescriptionId: string; email: string; soldIds: string[]; fallbackNames: string[]; cures?: { name: string; day: string }[] };
+type ReportInput = { agent: AgentContext; prescriptionId: string; email: string; soldIds: string[]; fallbackNames: string[]; cures?: { name: string; day: string }[]; /** Le lien de CE bilan, à garder dans l'espace PharmaBoost du patient. */ bilanUrl?: string | null };
 
 async function sendPatientReport(input: ReportInput): Promise<"SENT" | "SIMULATED" | "FAILED" | "NONE"> {
-  const composed = await composePatientReport(input);
+  // Le bilan chiffré à garder dans l'appli (fondateur, 2 déc. 2026) : le même que celui du QR code. S'il ne se fait pas, le mail part sans.
+  const parts = await composeReportParts(input);
+  const bilanUrl = await sealBilan(input.agent, input.prescriptionId, parts, input.soldIds, input.fallbackNames).catch(() => null);
+  const composed = await composePatientReport({ ...input, bilanUrl }, parts);
   if (!composed) return "NONE";
   const { mail, pharmacy } = composed;
   const pharmacyId = input.agent.scope.pharmacyId;
@@ -334,8 +338,8 @@ async function sendPatientReport(input: ReportInput): Promise<"SENT" | "SIMULATE
  * l'écran (l'officine de démonstration n'envoie rien). Pour elle, aucune notice n'est cherchée sur Internet : seules celles
  * déjà lues servent.
  */
-export async function composePatientReport(input: ReportInput) {
-  const { pharmacy, products, universes } = await composeReportParts(input);
+export async function composePatientReport(input: ReportInput, ready?: Awaited<ReturnType<typeof composeReportParts>>) {
+  const { pharmacy, products, universes } = ready ?? (await composeReportParts(input));
   const mail = buildPatientReport({
     pharmacy: pharmacy ? { name: pharmacy.name, brandColor: pharmacy.brandColor, logoUrl: pharmacy.logoUrl, phone: pharmacy.phone, addressLine1: pharmacy.addressLine1, addressLine2: pharmacy.addressLine2, postalCode: pharmacy.postalCode, city: pharmacy.city } : { name: "" },
     products: products.length ? products : input.fallbackNames.map((name) => ({ name, reason: null })),
@@ -345,6 +349,7 @@ export async function composePatientReport(input: ReportInput) {
     // Les offres partenaires (17 oct. 2026) : le lien d'accord, adresse et univers des produits vendus chiffrés dedans. Rien n'est gardé
     // tant que le patient ne l'a pas confirmé sur la page. Jamais pour la démonstration.
     partnerConsentUrl: pharmacy?.isDemo ? null : partnerConsentUrl({ email: input.email, pharmacyId: input.agent.scope.pharmacyId, universes }),
+    app: { storeUrl: APP_STORE_URL, bilanUrl: input.bilanUrl ?? null },
   });
   return mail ? { mail, pharmacy } : null;
 }
@@ -472,11 +477,21 @@ export async function createBilanQr(agent: AgentContext, input: { prescriptionId
   const sold = (read?.notice.items ?? []).filter((item) => item.outcome === "SOLD");
   const soldIds = sold.map((item) => item.id).filter((value): value is string => Boolean(value));
   if (soldIds.length === 0) return { ok: false, error: "Aucun conseil vendu : marquez d'abord ce que le patient prend." };
-  const [parts, cures, advisor] = await Promise.all([
-    composeReportParts({ agent, prescriptionId: sale.id, soldIds, fallbackNames: sold.map((item) => item.name), fast: true }),
-    planCureReminders(pharmacyId, soldIds, now).catch(() => []),
-    saleAdvisor(pharmacyId, sale).catch(() => null),
-  ]);
+  const parts = await composeReportParts({ agent, prescriptionId: sale.id, soldIds, fallbackNames: sold.map((item) => item.name), fast: true });
+  const url = await sealBilan(agent, sale.id, parts, soldIds, sold.map((item) => item.name), now);
+  return url ? { ok: true, url } : { ok: false, error: "Vente inconnue pour ce poste." };
+}
+
+/**
+ * Le bilan chiffré (sans identité) à ouvrir sur le téléphone et à garder dans l'appli : pour le QR code, et pour le bouton « Ajouter
+ * ce bilan à mon espace » du bilan envoyé par e-mail (fondateur, 2 déc. 2026). La clé n'est que dans le lien rendu.
+ */
+async function sealBilan(agent: AgentContext, prescriptionId: string, parts: Awaited<ReturnType<typeof composeReportParts>>, soldIds: string[], soldNames: string[], now = new Date()): Promise<string | null> {
+  const sale = await ownedSale(agent, prescriptionId);
+  if (!sale) return null;
+  const pharmacyId = agent.scope.pharmacyId;
+  const sold = soldNames.map((name) => ({ name }));
+  const [cures, advisor] = await Promise.all([planCureReminders(pharmacyId, soldIds, now).catch(() => []), saleAdvisor(pharmacyId, sale).catch(() => null)]);
   const { pharmacy, products } = parts;
   const content: BilanContent = {
     kind: "bilan",
@@ -502,5 +517,5 @@ export async function createBilanQr(agent: AgentContext, input: { prescriptionId
     select: { id: true },
   });
   await recordAudit({ action: "document.generated", entityType: "SealedDocument", entityId: document.id, pharmacyId, metadata: { kind: "bilan_qr", prescriptionId: sale.id, products: content.products.length, cures: content.cures.length } });
-  return { ok: true, url: `${resolvePublicBaseUrl().url.replace(/\/$/, "")}/bilan/${document.id}#${key}` };
+  return `${resolvePublicBaseUrl().url.replace(/\/$/, "")}/bilan/${document.id}#${key}`;
 }

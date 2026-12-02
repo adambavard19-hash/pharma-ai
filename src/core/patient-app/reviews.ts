@@ -29,6 +29,8 @@ export const tagLabel = (key: string) => REVIEW_TAGS.find((tag) => tag.key === k
 export const GOOGLE_REVIEW_URL: string | null = null;
 
 /** La fiche de l'appli sur l'App Store (identifiant Apple 6821719621) : la page d'écriture d'un avis, si la fenêtre officielle manque. */
+/** La fiche de l'appli PharmaBoost sur l'App Store : le lien « Télécharger » du bilan conseil envoyé par e-mail. */
+export const APP_STORE_URL = "https://apps.apple.com/fr/app/id6821719621";
 export const APP_STORE_REVIEW_URL = "https://apps.apple.com/app/id6821719621?action=write-review";
 
 /** Un patient ne laisse qu'un avis par jour et par pharmacie. */
