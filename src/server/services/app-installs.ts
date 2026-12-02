@@ -34,3 +34,37 @@ export async function countAppStats(now = new Date()): Promise<AppStats> {
   ]);
   return { downloads, downloadsToday, activeWeek, spaces, spacesToday };
 }
+
+export type AppSpaceRow = { id: string; email: string; createdAt: Date; lastSeenAt: Date | null; pharmacy: string | null; pharmacyCity: string | null; declaredPharmacy: string | null; plan: string; offers: boolean };
+
+/**
+ * Les espaces créés dans l'appli, du plus récent au plus ancien, pour la console du super admin (fondateur, 2 déc. 2026) : l'adresse
+ * e-mail (déchiffrée ici seulement), la pharmacie choisie (ou celle déclarée hors PharmaBoost), la date. Aucune donnée de santé.
+ */
+export async function listAppSpaces(limit = 500): Promise<AppSpaceRow[]> {
+  const { decryptField } = await import("@/server/security/encryption");
+  const rows = await prisma.appMember.findMany({
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { id: true, emailCipher: true, emailMasked: true, createdAt: true, lastSeenAt: true, plan: true, offersConsentAt: true, homePharmacy: { select: { name: true, city: true } }, joinRequest: { select: { pharmacyName: true, city: true } } },
+  });
+  return rows.map((row) => {
+    let email = row.emailMasked;
+    try {
+      email = decryptField(row.emailCipher) ?? row.emailMasked;
+    } catch {
+      // Adresse illisible (clé changée) : la version masquée suffit.
+    }
+    return {
+      id: row.id,
+      email,
+      createdAt: row.createdAt,
+      lastSeenAt: row.lastSeenAt,
+      pharmacy: row.homePharmacy?.name ?? null,
+      pharmacyCity: row.homePharmacy?.city ?? null,
+      declaredPharmacy: row.joinRequest ? `${row.joinRequest.pharmacyName} (${row.joinRequest.city})` : null,
+      plan: row.plan,
+      offers: Boolean(row.offersConsentAt),
+    };
+  });
+}

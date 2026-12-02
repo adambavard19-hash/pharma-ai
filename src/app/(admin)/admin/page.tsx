@@ -145,7 +145,7 @@ function PartnersCounter({ overview }: { overview: { active: number; total: numb
 function AppCounter({ stats }: { stats: AppStats }) {
   const today = (count: number) => (count > 0 ? ` · +${NUMBER.format(count)} aujourd’hui` : "");
   return (
-    <div data-compteur-appli="" title={`${NUMBER.format(stats.activeWeek)} téléphone(s) ont ouvert l’appli ces 7 derniers jours`} className="flex items-center gap-3 rounded-2xl bg-surface-card px-4 py-2.5 shadow-xs ring-1 ring-border-subtle">
+    <Link href="/admin/appli" data-compteur-appli="" title={`${NUMBER.format(stats.activeWeek)} téléphone(s) ont ouvert l’appli ces 7 derniers jours`} className="flex items-center gap-3 rounded-2xl bg-surface-card px-4 py-2.5 shadow-xs ring-1 ring-border-subtle transition-all hover:-translate-y-px hover:ring-brand-300 motion-reduce:transform-none">
       <span className="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
         <Smartphone className="size-4" aria-hidden="true" />
       </span>
@@ -159,7 +159,7 @@ function AppCounter({ stats }: { stats: AppStats }) {
           <p className="text-[12px] leading-4 text-text-secondary">{stats.spaces > 1 ? "espaces créés" : "espace créé"}{today(stats.spacesToday)}</p>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 
