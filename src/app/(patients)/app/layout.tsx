@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { PatientTabs } from "./_components/tabs";
 import { AppOpenBeacon } from "./_components/app-open-beacon";
+import { AppPushListener } from "./_components/app-push";
 
 /**
  * PharmaBoost — l'appli des patients (phase 1, 21 oct. 2026). Une section à part, comme /m (l'appli des pharmaciens) :
@@ -27,6 +28,7 @@ export default function PatientAppLayout({ children }: { children: ReactNode }) 
         <main className="m-safe-top flex-1 pb-24">{children}</main>
         <PatientTabs />
         <AppOpenBeacon />
+        <AppPushListener />
       </div>
     </div>
   );

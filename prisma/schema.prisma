@@ -6303,6 +6303,7 @@ model AppMember {
   codes        PatientOfferCode[]
   joinRequest  PharmacyJoinRequest?
   reviews      PatientReview[]
+  pushDevices  AppPushDevice[]
 
   @@index([homePharmacyId])
   @@index([createdAt])
@@ -6453,4 +6454,40 @@ model AppInstall {
 
   @@index([firstSeenAt])
   @@map("app_installs")
+}
+
+/// Les téléphones qui ont accepté les notifications de l'appli PharmaBoost (fondateur, 2 déc. 2026). Le jeton qu'Apple donne au
+/// téléphone, et l'espace s'il est connecté (pour viser une pharmacie, un âge, un département). Rien de santé.
+model AppPushDevice {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  memberId    String?
+  environment String    @default("production")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  /// Apple a dit que ce jeton ne vaut plus (appli supprimée, notifications coupées) : plus rien n'y part.
+  disabledAt  DateTime?
+
+  member AppMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([memberId])
+  @@map("app_push_devices")
+}
+
+/// Une notification écrite dans la console et envoyée aux téléphones de l'appli : le texte, l'écran qu'elle ouvre, à qui.
+model AppPushCampaign {
+  id            String   @id @default(cuid())
+  title         String
+  body          String
+  screen        String
+  /// À qui : { pharmacyId?, ageRange?, department? } ; vide = tous les téléphones.
+  audience      Json
+  audienceLabel String
+  targeted      Int      @default(0)
+  sent          Int      @default(0)
+  createdByName String
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("app_push_campaigns")
 }

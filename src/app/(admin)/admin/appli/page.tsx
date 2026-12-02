@@ -5,6 +5,12 @@ import { AdminPageHeader, AdminSection } from "@/components/admin/page-header";
 import { EmptyState } from "@/components/ui/feedback";
 import { formatDateTime } from "@/lib/format";
 import { AGE_RANGES, ageRangeLabel } from "@/core/patient-app/profile";
+import { screenLabel } from "@/core/patient-app/push-campaign";
+import { countAppPushDevices, listAppPushCampaigns } from "@/server/services/app-push";
+import { apnsConfigFrom } from "@/core/push/apns";
+import { getEnv } from "@/config/env";
+import { prisma } from "@/server/db/client";
+import { PushComposer } from "./push-composer";
 
 export const metadata: Metadata = { title: "Appli PharmaBoost" };
 
@@ -16,7 +22,14 @@ const NUMBER = new Intl.NumberFormat("fr-FR");
  */
 export default async function AppSpacesPage() {
   await requirePlatformSession();
-  const [stats, spaces] = await Promise.all([countAppStats(), listAppSpaces()]);
+  const [stats, spaces, pushDevices, campaigns, pharmacyList] = await Promise.all([
+    countAppStats(),
+    listAppSpaces(),
+    countAppPushDevices(),
+    listAppPushCampaigns(),
+    prisma.pharmacy.findMany({ where: { isActive: true, isDemo: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const pushConfigured = apnsConfigFrom(getEnv()) !== null;
   const byPharmacy = new Map<string, number>();
   for (const space of spaces) {
     const key = space.pharmacy ?? (space.declaredPharmacy ? `${space.declaredPharmacy} — hors PharmaBoost` : "Pas encore choisie");
@@ -33,12 +46,13 @@ export default async function AppSpacesPage() {
     { label: "Téléchargements", value: stats.downloads, hint: stats.downloadsToday > 0 ? `+${NUMBER.format(stats.downloadsToday)} aujourd’hui` : "téléphones qui ont ouvert l’appli" },
     { label: "Espaces créés", value: stats.spaces, hint: stats.spacesToday > 0 ? `+${NUMBER.format(stats.spacesToday)} aujourd’hui` : "adresse e-mail confirmée" },
     { label: "Actifs sur 7 jours", value: stats.activeWeek, hint: "téléphones qui ont ouvert l’appli" },
+    { label: "Notifications acceptées", value: pushDevices, hint: "téléphones qui les reçoivent" },
   ];
 
   return (
     <>
       <AdminPageHeader parent={{ label: "Accueil", href: "/admin" }} title="Appli PharmaBoost" description="Les téléchargements de l'appli de l'App Store, et chaque espace créé : qui, depuis quelle pharmacie, et quand." />
-      <div data-appli-chiffres="" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div data-appli-chiffres="" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-4">
         {cards.map((card) => (
           <div key={card.label} className="rounded-2xl border border-border-subtle bg-surface-card p-4">
             <p className="text-[12.5px] font-medium text-text-tertiary">{card.label}</p>
@@ -47,6 +61,23 @@ export default async function AppSpacesPage() {
           </div>
         ))}
       </div>
+
+      <AdminSection title="Envoyer une notification" description="Un petit mot sur le téléphone des personnes qui ont accepté les notifications. Jamais un médicament ni une information de santé visant une personne : PharmaBoost ne sait pas ce que chacun prend.">
+        <PushComposer pharmacies={pharmacyList} configured={pushConfigured} />
+        {campaigns.length > 0 && (
+          <ul data-appli-notifications-envoyees="" className="mt-6 divide-y divide-border-subtle border-t border-border-subtle">
+            {campaigns.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-[13.5px]">
+                <span className="min-w-0">
+                  <span className="font-semibold text-text-primary">{c.title}</span> <span className="text-text-secondary">— {c.body}</span>
+                  <span className="block text-[12px] text-text-tertiary">{c.audienceLabel} · ouvre « {screenLabel(c.screen)} » · {c.createdByName}</span>
+                </span>
+                <span className="text-[12.5px] tabular-nums text-text-tertiary">{formatDateTime(c.createdAt)} · {c.sent}/{c.targeted} reçues</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminSection>
 
       {pharmacies.length > 0 && (
         <AdminSection title="Par pharmacie" description="La pharmacie de référence choisie par le patient dans l'appli.">

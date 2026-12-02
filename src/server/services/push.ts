@@ -70,19 +70,18 @@ function post(session: ClientHttp2Session, apns: ApnsConfig, token: string, payl
   });
 }
 
-/** Envoie un push à ces personnes (leurs téléphones actifs). Ne lève jamais : un push raté ne fait pas échouer le geste. */
-export async function sendPushToUsers(userIds: string[], kind: PushKind, linkUrl?: string | null): Promise<{ sent: number; disabled: number }> {
-  const result = { sent: 0, disabled: 0 };
+/**
+ * Envoie ce contenu à ces téléphones, sur une connexion HTTP/2 par environnement. Un jeton qu'Apple refuse pour de bon est
+ * signalé à `onDead`. Ne lève jamais. Partagé par les notifications de l'équipe et celles de l'appli patients.
+ */
+export async function deliverApns(devices: { id: string; token: string; environment: string }[], payload: string, onDead: (id: string) => Promise<unknown>): Promise<{ sent: number; disabled: number; configured: boolean }> {
+  const result = { sent: 0, disabled: 0, configured: false };
   try {
     const apns = config();
-    const unique = [...new Set(userIds)];
-    if (!apns || unique.length === 0) return result;
-    const payload = pushPayload(kind, pushUrlFor(linkUrl));
-    if (!payload) return result;
-    const devices = await prisma.pushDevice.findMany({ where: { userId: { in: unique }, disabledAt: null }, select: { id: true, token: true, environment: true } });
+    if (!apns) return result;
+    result.configured = true;
     if (devices.length === 0) return result;
-    const now = new Date();
-    const bearer = jwt(apns, now);
+    const bearer = jwt(apns, new Date());
     for (const environment of ["production", "development"] as const) {
       const batch = devices.filter((device) => (device.environment === "development" ? "development" : "production") === environment);
       if (batch.length === 0) continue;
@@ -93,7 +92,7 @@ export async function sendPushToUsers(userIds: string[], kind: PushKind, linkUrl
           const answer = await post(session, apns, device.token, payload, bearer);
           if (answer.status === 200) result.sent += 1;
           else if (isDeadToken(answer.status, answer.reason)) {
-            await prisma.pushDevice.update({ where: { id: device.id }, data: { disabledAt: now } });
+            await onDead(device.id).catch(() => undefined);
             result.disabled += 1;
           }
         }
@@ -105,6 +104,23 @@ export async function sendPushToUsers(userIds: string[], kind: PushKind, linkUrl
     console.warn("[push] envoi impossible :", error instanceof Error ? error.message : error);
   }
   return result;
+}
+
+/** Envoie un push à ces personnes (leurs téléphones actifs). Ne lève jamais : un push raté ne fait pas échouer le geste. */
+export async function sendPushToUsers(userIds: string[], kind: PushKind, linkUrl?: string | null): Promise<{ sent: number; disabled: number }> {
+  try {
+    const unique = [...new Set(userIds)];
+    if (!config() || unique.length === 0) return { sent: 0, disabled: 0 };
+    const payload = pushPayload(kind, pushUrlFor(linkUrl));
+    if (!payload) return { sent: 0, disabled: 0 };
+    const devices = await prisma.pushDevice.findMany({ where: { userId: { in: unique }, disabledAt: null }, select: { id: true, token: true, environment: true } });
+    const now = new Date();
+    const { sent, disabled } = await deliverApns(devices, payload, (id) => prisma.pushDevice.update({ where: { id }, data: { disabledAt: now } }));
+    return { sent, disabled };
+  } catch (error) {
+    console.warn("[push] envoi impossible :", error instanceof Error ? error.message : error);
+    return { sent: 0, disabled: 0 };
+  }
 }
 
 /**

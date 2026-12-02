@@ -9,6 +9,7 @@ import { getAppMember } from "../_components/member";
 import { PharmacyPicker } from "./pharmacy-picker";
 import { AccountActions } from "./account-actions";
 import { ProfileForm } from "./profile-form";
+import { AppPushCard } from "../_components/app-push";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
@@ -38,6 +39,8 @@ export default async function MyPharmacyPage({ searchParams }: { searchParams: P
             <Mail className="size-4" aria-hidden="true" /> Voir mes bilans
           </Link>
         </Card>
+
+        <AppPushCard />
 
         {!member ? (
           <Link href="/app/connexion" data-app-connexion="" className="mt-4 flex items-center gap-3 rounded-[20px] p-4 text-white shadow-lg" style={{ background: GRAD }}>
