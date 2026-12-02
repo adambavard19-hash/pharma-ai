@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Briefcase, Building2, Eye, Handshake, Megaphone, ShieldOff, Sparkles, Store } from "lucide-react";
+import { Briefcase, Building2, Eye, Handshake, Megaphone, ShieldOff, Smartphone, Sparkles, Store } from "lucide-react";
 import { partnersOverview } from "@/server/services/partners/partner-earnings";
 import { prisma } from "@/server/db/client";
 import { requirePlatformSession } from "@/server/auth/platform-session";
@@ -8,6 +8,7 @@ import { loadCockpit } from "@/server/services/admin/cockpit";
 import { countSupportToAnswer } from "@/server/services/support";
 import { countDepositsNeedingAttention } from "@/server/services/stock-deposits";
 import { countSiteVisitors, type SiteVisitorCounts } from "@/server/services/site-visitors";
+import { countAppStats, type AppStats } from "@/server/services/app-installs";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { resolvePeriod } from "@/components/admin/filters";
 import { attentionHeadline, attentionTotal, formatLongDate } from "@/core/admin/metrics";
@@ -41,7 +42,7 @@ export default async function AdminCockpitPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const period = resolvePeriod(typeof params.periode === "string" ? params.periode : null);
 
-  const [admin, cockpit, supportToAnswer, stockToDecide, visitors, partners, forms] = await Promise.all([
+  const [admin, cockpit, supportToAnswer, stockToDecide, visitors, partners, forms, app] = await Promise.all([
     prisma.platformAdmin.findUnique({ where: { id: session.admin.id }, select: { firstName: true } }),
     loadCockpit(period),
     countSupportToAnswer(),
@@ -49,6 +50,7 @@ export default async function AdminCockpitPage({ searchParams }: { searchParams:
     countSiteVisitors(),
     partnersOverview(),
     listRecentFormSubmissions(8),
+    countAppStats().catch(() => null),
   ]);
 
   const firstName = admin?.firstName.trim() || session.admin.fullName.split(" ")[0];
@@ -64,6 +66,7 @@ export default async function AdminCockpitPage({ searchParams }: { searchParams:
           <div className="flex flex-wrap gap-3">
             <PartnersCounter overview={partners} />
             <SiteVisitorsCounter counts={visitors} />
+            {app && <AppCounter stats={app} />}
           </div>
         }
         description={
@@ -138,6 +141,28 @@ function PartnersCounter({ overview }: { overview: { active: number; total: numb
 }
 
 /** Le compteur des visiteurs du site public : une personne par adresse IP, les visites répétées ne comptent pas deux fois. */
+/** L'appli PharmaBoost de l'App Store (fondateur, 2 déc. 2026) : les téléchargements, puis les espaces créés. */
+function AppCounter({ stats }: { stats: AppStats }) {
+  const today = (count: number) => (count > 0 ? ` · +${NUMBER.format(count)} aujourd’hui` : "");
+  return (
+    <div data-compteur-appli="" title={`${NUMBER.format(stats.activeWeek)} téléphone(s) ont ouvert l’appli ces 7 derniers jours`} className="flex items-center gap-3 rounded-2xl bg-surface-card px-4 py-2.5 shadow-xs ring-1 ring-border-subtle">
+      <span className="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+        <Smartphone className="size-4" aria-hidden="true" />
+      </span>
+      <div className="flex gap-4">
+        <div>
+          <p className="text-[24px] leading-7 font-bold tabular-nums text-text-primary">{NUMBER.format(stats.downloads)}</p>
+          <p className="text-[12px] leading-4 text-text-secondary">{stats.downloads > 1 ? "téléchargements" : "téléchargement"} de l’appli{today(stats.downloadsToday)}</p>
+        </div>
+        <div>
+          <p className="text-[24px] leading-7 font-bold tabular-nums text-text-primary">{NUMBER.format(stats.spaces)}</p>
+          <p className="text-[12px] leading-4 text-text-secondary">{stats.spaces > 1 ? "espaces créés" : "espace créé"}{today(stats.spacesToday)}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SiteVisitorsCounter({ counts }: { counts: SiteVisitorCounts }) {
   return (
     <Link href="/admin/visiteurs" data-compteur-visiteurs="" title="Voir de quelles villes ils viennent" className="flex items-center gap-3 rounded-2xl bg-surface-card px-4 py-2.5 shadow-xs ring-1 ring-border-subtle transition-all hover:-translate-y-px hover:ring-brand-300 motion-reduce:transform-none">

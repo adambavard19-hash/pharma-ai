@@ -6434,3 +6434,17 @@ model AdvisorCertificate {
   @@index([userId, issuedAt])
   @@map("advisor_certificates")
 }
+
+/// Les téléphones qui ont ouvert l'appli PharmaBoost de l'App Store (fondateur, 2 déc. 2026) : « Téléchargements » dans la console.
+/// Un par téléphone : l'appli tire au hasard un identifiant à sa première ouverture et le garde ; seule son empreinte est ici.
+/// Rien sur la personne, rien sur sa santé. Supprimer l'appli efface l'identifiant : une réinstallation compte une fois de plus.
+model AppInstall {
+  id          String   @id @default(cuid())
+  deviceHash  String   @unique
+  opens       Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([firstSeenAt])
+  @@map("app_installs")
+}
