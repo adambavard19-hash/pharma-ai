@@ -63,10 +63,12 @@ export function CounterSalesReport({ report, hrefs, pdfHref, money = true }: { r
           </p>
         </div>
 
-        <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-3", money && "lg:grid-cols-6")}>
+        <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-4", money && "lg:grid-cols-4")}>
           <Tile label="Ventes terminées" value={String(report.sales)} />
           <Tile label="Avec un conseil vendu" value={String(report.withAdvice)} sub={percent(report.attachRate)} />
           <Tile label="Conseils vendus" value={String(report.sold)} sub={`sur ${report.proposed} proposés`} />
+          {/* Le bilan conseil envoyé par e-mail au patient (fondateur, 3 déc. 2026) : combien, et par qui (liste ci-dessous). */}
+          <Tile label="Bilans conseil envoyés" value={String(report.emailsSent)} sub={report.withAdvice > 0 ? `${percent(report.emailsSent / report.withAdvice)} des ventes avec conseil` : "par e-mail au patient"} />
           {money && (
             <>
               <Tile label="Chiffre d'affaires ajouté" value={euros(report.revenueCents)} accent />
@@ -125,7 +127,7 @@ export function CounterSalesReport({ report, hrefs, pdfHref, money = true }: { r
             rows={report.byPerson.map((person) => ({
               key: person.who,
               label: person.who,
-              detail: `${person.sales} vente${person.sales > 1 ? "s" : ""} · ${person.withAdvice} avec conseil (${percent(person.sales ? person.withAdvice / person.sales : null)})${money && person.marginCents > 0 ? ` · marge ${euros(person.marginCents)} HT` : ""}`,
+              detail: `${person.sales} vente${person.sales > 1 ? "s" : ""} · ${person.withAdvice} avec conseil (${percent(person.sales ? person.withAdvice / person.sales : null)}) · ${person.reportsSent} bilan${person.reportsSent > 1 ? "s" : ""} envoyé${person.reportsSent > 1 ? "s" : ""}${money && person.marginCents > 0 ? ` · marge ${euros(person.marginCents)} HT` : ""}`,
               value: money ? euros(person.revenueCents) : `${person.sold} conseil${person.sold > 1 ? "s" : ""}`,
             }))}
           />

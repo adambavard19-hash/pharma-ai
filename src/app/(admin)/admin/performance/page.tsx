@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Check, Download, Euro, FileText, Percent, Sparkles } from "lucide-react";
+import { ArrowUpRight, Check, Download, Euro, FileText, Mail, Percent, Sparkles } from "lucide-react";
 import { requirePlatformSession } from "@/server/auth/platform-session";
 import { loadPharmaciesPerformance } from "@/server/services/pharmacies-performance";
 import { euros, percent, RANGE_CHIPS, resolveReportRange } from "@/core/counter/sales-report";
@@ -28,7 +28,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
 
   // Les pharmacies actives d'abord (le plus de chiffre d'affaires ajouté), celles sans vente ensuite.
   const reports = await loadPharmaciesPerformance(range, now);
-  const total = reports.reduce((sum, { report }) => ({ sales: sum.sales + report.sales, proposed: sum.proposed + report.proposed, sold: sum.sold + report.sold, revenue: sum.revenue + report.revenueCents }), { sales: 0, proposed: 0, sold: 0, revenue: 0 });
+  const total = reports.reduce((sum, { report }) => ({ sales: sum.sales + report.sales, proposed: sum.proposed + report.proposed, sold: sum.sold + report.sold, revenue: sum.revenue + report.revenueCents, reports: sum.reports + report.emailsSent }), { sales: 0, proposed: 0, sold: 0, revenue: 0, reports: 0 });
   const today = new Intl.DateTimeFormat("fr-CA", { timeZone: TIME_ZONE }).format(now);
   const time = new Intl.DateTimeFormat("fr-FR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" }).format(now);
   const href = (periode: string) => `${BASE_PATH}?periode=${encodeURIComponent(periode)}`;
@@ -38,6 +38,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
     { label: "Conseils vendus", value: String(total.sold), hint: `sur ${total.proposed} proposé${total.proposed > 1 ? "s" : ""}`, icon: <Check className="size-4" />, success: true },
     { label: "Taux de vente", value: percent(total.proposed > 0 ? total.sold / total.proposed : null), hint: "conseils vendus ÷ conseils proposés", icon: <Percent className="size-4" /> },
     { label: "Chiffre d'affaires ajouté", value: euros(total.revenue), hint: "TTC, toutes pharmacies", icon: <Euro className="size-4" />, success: true },
+    { label: "Bilans conseil envoyés", value: String(total.reports), hint: "par e-mail au patient", icon: <Mail className="size-4" /> },
   ];
 
   return (
@@ -57,7 +58,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
         </a>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-totaux="">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" data-totaux="">
         {figures.map((figure) => (
           <div key={figure.label} className="rounded-2xl bg-surface-card p-5 ring-1 ring-border-subtle">
             <div className="flex items-center justify-between gap-2">
@@ -86,6 +87,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
                   <th className="px-3 py-3 text-right">Ventes</th>
                   <th className="px-3 py-3 text-right">Proposés</th>
                   <th className="px-3 py-3 text-right">Vendus</th>
+                  <th className="px-3 py-3 text-right">Bilans envoyés</th>
                   <th className="px-3 py-3">Taux de vente</th>
                   <th className="px-3 py-3 text-right">CA ajouté</th>
                   <th className="px-5 py-3 text-right">PDF</th>
@@ -107,6 +109,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
                       <td className="px-3 py-3 text-right text-text-secondary tabular-nums">{report.sales}</td>
                       <td className="px-3 py-3 text-right tabular-nums">{report.proposed}</td>
                       <td className="px-3 py-3 text-right font-semibold text-success-700 tabular-nums dark:text-success-400">{report.sold}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{report.emailsSent}</td>
                       <td className="px-3 py-3">
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-sunken">
