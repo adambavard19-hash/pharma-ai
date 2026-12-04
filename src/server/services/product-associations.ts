@@ -117,7 +117,7 @@ export async function resolveLineTriggers(
 async function loadCentralRules(pharmacyId: string): Promise<{ rules: AssociationInput["rules"]; triggerProductIds: string[]; families: FamilyDefinition[] }> {
   // Seules les associations VALIDÉES par Adam ou Donna (2 nov. 2026 : « rien en ligne sans notre validation »).
   // Une association d'un module (Console → Gestion → Modules) ne vaut que dans les pharmacies qui ont choisi ce module.
-  const modules = await loadAdviceModules(pharmacyId).catch(() => []);
+  const modules = (await loadAdviceModules(pharmacyId).catch(() => [])).map((choice) => choice.code);
   const central = await prisma.centralAssociation.findMany({
     where: { status: "VALIDATED", OR: [{ module: null }, ...(modules.length > 0 ? [{ module: { in: modules } }] : [])] },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],

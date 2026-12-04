@@ -16,6 +16,7 @@ import { formatDate } from "@/lib/format";
 import { moduleLabel } from "@/core/ai/advice-modules";
 import { cn } from "@/lib/utils";
 import { GammePicker } from "./gamme-picker";
+import { VidalMarketPicker } from "./vidal-market-picker";
 import { RoutePicker } from "./route-picker";
 import { routesLabel } from "@/core/associations/routes";
 import { AssociationEditForm, EditHistory, MedicineTriggerPicker, RevertButton, RuleEditForm, type HistoryLine } from "./edit-forms";
@@ -270,7 +271,7 @@ export function AssociationItem({ association }: { association: AssociationCard 
                 extra={
                   <>
                     <Badge tone="neutral">{association.triggerKind === "MEDICINE" ? "Déclenché par un médicament" : association.triggerKind === "FAMILY" ? "Déclenché par une famille" : association.triggerKind === "ATC" ? "Déclenché par un code ATC" : "Déclenché par un produit"}</Badge>
-                    {association.module && <Badge tone="success">Module {moduleLabel(association.module)}</Badge>}
+                    {association.module && <Badge tone="success">Module {moduleLabel(association.module).replace(/^PERSO_/, "").replace(/_/g, " ")}</Badge>}
                     {routesLabel(association.routes) && <Badge tone="info">Forme : {routesLabel(association.routes)}</Badge>}
                     {association.fromRobot && <Badge tone="info">Proposé par le robot, validé</Badge>}
                     {association.modified && <Badge tone="info">Modifié{association.modified.by ? ` par ${association.modified.by}` : ""} le {formatDate(association.modified.at)}</Badge>}
@@ -668,6 +669,7 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
             </div>
           ) : (
             <div className="space-y-2">
+              <VidalMarketPicker label="Tous les produits du marché qui déclenchent (VIDAL)" exclude={triggerProducts.map((item) => item.ean)} onAdd={(items) => setTriggerProducts((list) => mergeProducts(list, items))} />
               <GammePicker label="Toute une gamme déclenche (ex. shampoings anti-chute)" exclude={triggerProducts.map((item) => item.ean)} suggestFrom={triggerProducts.at(-1)?.name ?? null} onAdd={(items) => setTriggerProducts((list) => mergeProducts(list, items))} />
               <SearchField<KnownProduct>
                 label={triggerProducts.length === 0 ? "Ou un produit précis dans la vente" : "Ajouter un autre produit"}
@@ -686,6 +688,7 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
         </div>
         <ArrowRight className="mt-16 hidden size-5 shrink-0 text-text-tertiary md:block" aria-hidden />
         <div className="space-y-2 md:pt-[3.1rem]">
+          <VidalMarketPicker label="Tous les produits du marché à proposer (VIDAL)" exclude={advices.map((item) => item.ean)} onAdd={(items) => setAdvices((list) => mergeProducts(list, items))} />
           <GammePicker label="Toute une gamme à proposer (ex. réhydratation)" exclude={advices.map((item) => item.ean)} suggestFrom={advices.at(-1)?.name ?? null} onAdd={(items) => setAdvices((list) => mergeProducts(list, items))} />
           <SearchField<KnownProduct>
             label={advices.length === 0 ? "Ou un produit précis à proposer" : "Ajouter un autre produit"}
@@ -699,7 +702,7 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
             subtitle={(item) => [item.brand, item.ean].filter(Boolean).join(" · ")}
           />
           {advices.length > 0 && (
-            <ul className="mt-2 space-y-1.5" aria-label="Produits proposés">
+            <ul className="mt-2 max-h-80 space-y-1.5 overflow-y-auto pr-1" aria-label="Produits proposés">
               {advices.map((item) => (
                 <li key={item.ean} className="flex items-center gap-3 rounded-lg border border-brand-300 bg-brand-50/60 p-2.5 dark:border-brand-700 dark:bg-brand-950/30">
                   <Check className="size-4 shrink-0 text-brand-700 dark:text-brand-300" aria-hidden />

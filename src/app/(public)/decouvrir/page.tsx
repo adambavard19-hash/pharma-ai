@@ -142,6 +142,39 @@ export default async function SitePage() {
         </div>
       </section>
 
+      {/* ---- La base VIDAL (fondateur, 4 déc. 2026 : « accentue beaucoup plus le trait sur VIDAL, c'est ce qui va nous rendre
+           différents ; un encadré, une phrase simple, concise, lisible et punchy »). Ni logo VIDAL ni « partenaire » sans leur accord
+           écrit : PharmaBoost est client de leur API (contrat éditeur). Chiffres vérifiés dans l'API le 1er déc. 2026. ---- */}
+      <section id="vidal" className="scroll-mt-20 px-5 pb-16 md:pb-24">
+        <Reveal>
+          <div className="mx-auto max-w-5xl overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0b2f4a] via-[#0d3d5c] to-[#0a5a6e] p-8 text-white shadow-[0_30px_80px_-30px_rgba(11,47,74,0.6)] md:p-12">
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3.5 py-1.5 text-[13px] font-semibold tracking-wide ring-1 ring-white/20">
+              <span className="size-1.5 rounded-full bg-[#5ee0c8]" /> Nouveau · Base VIDAL intégrée
+            </p>
+            <h2 className="mt-5 text-[34px] leading-[1.05] font-bold tracking-[-0.035em] text-balance md:text-[54px]">
+              Toute la base VIDAL,
+              <br />
+              <span className="text-[#5ee0c8]">au service de votre comptoir.</span>
+            </h2>
+            <p className="mt-5 max-w-3xl text-[18px] leading-7 text-white/85 md:text-[21px] md:leading-8">
+              {fr("Pour chaque conseil, PharmaBoost connaît tous les produits équivalents du marché, et propose celui que vous avez en stock.")}
+            </p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              {[
+                { value: "337 000+", label: "références VIDAL" },
+                { value: "Tous", label: "les équivalents du marché, toutes marques" },
+                { value: "Médicaments", label: "conseil, compléments, parapharmacie et vétérinaire" },
+              ].map((item) => (
+                <div key={item.label} className="rounded-2xl bg-white/10 px-5 py-4 ring-1 ring-white/15 backdrop-blur-sm">
+                  <p className="text-[28px] leading-none font-bold tracking-[-0.03em] md:text-[32px]">{item.value}</p>
+                  <p className="mt-2 text-[14px] leading-5 text-white/80">{fr(item.label)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
       {/* ---- Le fil de l'accueil (fondateur, 20 oct. 2026) : le problème, ce qu'est PharmaBoost, ce que le pharmacien y gagne,
            le bilan du patient. Peu de texte, une animation par idée. ---- */}
 

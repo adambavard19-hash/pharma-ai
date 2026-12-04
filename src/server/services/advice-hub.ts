@@ -10,6 +10,7 @@ import { QUESTION_TREES } from "@/core/counter/question-tree";
 import { officialAtcForCis, officialTherapeuticClass } from "@/core/reference/atc/official-atc";
 import { searchableText, wordsOf } from "@/core/search/tolerant-search";
 import { medicineTerms, parseHubQuery, type HubFacets } from "@/core/admin/advice-hub";
+import { adviceUniverse } from "@/core/admin/advice-universe";
 import type { PatientContext } from "@/core/ai/types";
 import { searchSpecialties } from "./drug-identification";
 import { enrichCatalog, loadCatalogSnapshot, loadNationalDrugCandidates, loadPharmacyRules, loadPreferredRanges } from "./catalog";
@@ -42,6 +43,7 @@ export function ruleFacets(rule: CentralRuleView, robotKeys: ReadonlySet<string>
     robot: robotKeys.has(rule.ruleKey),
     removed: rule.status === "REMOVED",
     atcPrefixes: rule.atcPrefixes,
+    universe: adviceUniverse({ proposes: [rule.title, rule.proposes, rule.matchingTags.join(" "), rule.edit.preferWords.join(" ")].join(" "), trigger: [rule.when, rule.sideEffects.join(" "), familyLabels(rule.atcPrefixes).join(" ")].join(" "), atc: rule.atcPrefixes }),
     searchText: join([
       rule.title,
       rule.when,
@@ -76,6 +78,7 @@ export function associationFacets(association: CentralAssociationView, robotKeys
     robot: robotKeys.has(`association:${association.id}`),
     removed: association.status === "REMOVED",
     atcPrefixes: [],
+    universe: adviceUniverse({ proposes: association.adviceLabel, trigger: association.triggerLabel }),
     searchText: join([association.triggerLabel, association.adviceLabel, association.sentence, association.adviceEan, association.triggerKind === "MEDICINE" ? "médicament" : association.triggerKind === "FAMILY" ? "famille produit association" : association.triggerKind === "ATC" ? "code atc médicament" : "produit association", CENTRAL_STATUS_LABELS[association.status], association.createdBy, association.decidedBy]),
   };
 }
@@ -88,6 +91,7 @@ export function robotFacets(proposal: RobotProposalView): HubFacets {
     robot: true,
     removed: proposal.status === "REFUSED",
     atcPrefixes: proposal.atcCode ? [proposal.atcCode] : [],
+    universe: adviceUniverse({ proposes: [proposal.productName, proposal.productBrand, proposal.categoryLabel, proposal.productTags.join(" "), proposal.needLabel].join(" "), trigger: proposal.drugLabel, atc: proposal.atcCode ? [proposal.atcCode] : [] }),
     searchText: join([
       proposal.drugLabel,
       proposal.substance,

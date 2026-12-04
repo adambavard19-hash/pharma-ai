@@ -99,6 +99,8 @@ export type CustomRuleDefinition = {
   medicines?: string[];
   /** Une routine en plusieurs étapes, une gamme par étape (fondateur, 28 oct. 2026). Absente : un conseil d'un seul produit. */
   routine?: { steps: CustomRoutineStep[] };
+  /** Routine d'un laboratoire (NHCO, Pranarôm…) : chaque étape ne prend que des produits de ce laboratoire (fondateur, 4 déc. 2026). */
+  laboratory?: string | null;
 };
 
 /**
@@ -222,8 +224,11 @@ export function parseCustomRuleDefinition(raw: unknown): { ok: true; value: Cust
 
   const theme = clean(input.theme).slice(0, ROUTINE_LIMITS.theme) || null;
   const medicines = [...new Set(cleanList(input.medicines).map((name) => name.slice(0, 120)))].slice(0, 30);
+  // Un laboratoire n'a de sens que pour une routine : toutes ses étapes prennent sa gamme.
+  const laboratory = routine ? clean(input.laboratory).slice(0, 60) || null : null;
+  if (routine && laboratory) routine = { steps: routine.steps.map((step) => ({ ...step, brand: laboratory })) };
 
-  return { ok: true, value: { title, kind, atcPrefixes, therapeuticClasses, category, matchingTags, question, shortReason, counterScript, patientReason, source, safetyNotes, ...extras, ...(theme ? { theme } : {}), ...(medicines.length ? { medicines } : {}), ...(routine ? { routine } : {}) } };
+  return { ok: true, value: { title, kind, atcPrefixes, therapeuticClasses, category, matchingTags, question, shortReason, counterScript, patientReason, source, safetyNotes, ...extras, ...(theme ? { theme } : {}), ...(medicines.length ? { medicines } : {}), ...(routine ? { routine } : {}), ...(laboratory ? { laboratory } : {}) } };
 }
 
 export const customRuleKey = (id: string): string => `custom-${id}`;
@@ -254,6 +259,7 @@ export function buildCustomRule(row: Pick<CentralRuleRow, "ruleKey" | "status" |
           routine: {
             title: definition.title,
             perStepBrands: true,
+            ...(definition.laboratory ? { brandOnly: true } : {}),
             steps: definition.routine.steps.map((step, index) => ({
               key: `etape-${index + 1}`,
               label: step.label,

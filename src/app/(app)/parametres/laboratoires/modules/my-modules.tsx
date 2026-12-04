@@ -1,9 +1,8 @@
 "use client";
 
-import type { AdviceModuleCode } from "@/core/ai/advice-modules";
 import { saveMyAdviceModulesAction } from "@/server/actions/advice-modules";
-import { ModulePicker } from "@/components/advice/module-picker";
+import { ModulePicker, type PickableModule } from "@/components/advice/module-picker";
 
-export function MyModules({ initial, counts }: { initial: AdviceModuleCode[]; counts: Partial<Record<AdviceModuleCode, number>> }) {
-  return <ModulePicker initial={initial} counts={counts} onSave={(modules) => saveMyAdviceModulesAction({ modules })} />;
+export function MyModules({ initial, counts, modules }: { initial: string[]; counts: Record<string, number>; modules: PickableModule[] }) {
+  return <ModulePicker modules={modules} initial={initial} counts={counts} onSave={(codes) => saveMyAdviceModulesAction({ modules: codes })} />;
 }

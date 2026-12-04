@@ -50,19 +50,19 @@ describe("modules de conseil", () => {
   });
 
   it("une pharmacie « médicaments conseil » voit d'abord le médicament", () => {
-    const result = runAnalysisPipeline(buildInput({ catalog: [medicine, para], adviceModules: ["MEDICAMENT_CONSEIL"] }));
+    const result = runAnalysisPipeline(buildInput({ catalog: [medicine, para], adviceModules: [{ code: "MEDICAMENT_CONSEIL", gammes: [] }] }));
     expect(result.recommendations[0]?.productId).toBe("medicament");
     expect(result.recommendations[0]?.tiebreak).toBe("MODULE");
   });
 
   it("un module sans produit adapté ne retire pas le conseil", () => {
-    const result = runAnalysisPipeline(buildInput({ catalog: [para], adviceModules: ["AROMATHERAPIE"] }));
+    const result = runAnalysisPipeline(buildInput({ catalog: [para], adviceModules: [{ code: "AROMATHERAPIE", gammes: [] }] }));
     expect(result.recommendations[0]?.productId).toBe("para");
   });
 
   it("le module ne fait jamais entrer un produit hors sujet", () => {
     const offTopic = product({ id: "he", name: "Huile essentielle Lavande 10 ml", brand: "Pranarom", category: "AUTRE", matchingTags: ["sommeil", "relaxation"], ean: "5420008500001" });
-    const result = runAnalysisPipeline(buildInput({ catalog: [para, offTopic], adviceModules: ["AROMATHERAPIE"] }));
+    const result = runAnalysisPipeline(buildInput({ catalog: [para, offTopic], adviceModules: [{ code: "AROMATHERAPIE", gammes: [] }] }));
     expect(result.recommendations.map((item) => item.productId)).not.toContain("he");
   });
 });

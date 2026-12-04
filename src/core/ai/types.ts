@@ -312,6 +312,8 @@ export type RoutineStepInfo = {
   benefit: string;
   /** Routine de la console : une gamme par étape, les gammes prioritaires du titulaire d'abord (advice.ts, `perStepBrands`). */
   perStepBrands?: boolean;
+  /** Routine d'un laboratoire (fondateur, 4 déc. 2026) : chaque étape ne prend QUE des produits de la gamme `brand` ; sans eux, l'étape ne paraît pas. */
+  brandOnly?: boolean;
   /** Moins d'étapes trouvées en rayon : la routine s'efface (advice.ts, `minSteps`). */
   minSteps?: number;
   brand?: string | null;

@@ -1,5 +1,5 @@
 import "server-only";
-import { alertsOf, alertsRequest, buildSheet, hitsOf, packageIdsOf, packageOf, rankHits, type VidalAlert, type VidalHit, type VidalPackage, type VidalSheet } from "@/core/vidal/sheet";
+import { alertsOf, alertsRequest, buildSheet, feedSize, hitsOf, marketPackagesOf, packageIdsOf, packageOf, rankHits, type VidalAlert, type VidalHit, type VidalMarketItem, type VidalPackage, type VidalSheet } from "@/core/vidal/sheet";
 import { vidalConfigured, vidalGet, vidalPost } from "./client";
 
 /**
@@ -72,4 +72,31 @@ export async function vidalCatalog(query: string, max = 300): Promise<VidalPacka
     }),
   );
   return out;
+}
+
+const MARKET_PAGE = 100;
+const MARKET_PAGES = 20;
+
+/**
+ * TOUT le marché VIDAL pour un mot (« magnésium », « Pranarôm », « antiparasitaire chien ») : médicaments conseil,
+ * compléments, parapharmacie, vétérinaire — commercialisés, avec code-barres, sans doublon (fondateur, 4 déc. 2026). Les pages
+ * de 100 se lisent quatre à la fois, jusqu'à 2 000 produits. `withoutPrescription` : seulement ce qui se vend sans ordonnance.
+ */
+export async function vidalMarket(query: string, options: { withoutPrescription?: boolean; firstPageOnly?: boolean } = {}): Promise<VidalMarketItem[]> {
+  const q = query.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (q.length < 3) return [];
+  const page = (n: number) => vidalGet(`/rest/api/packages?q=${encodeURIComponent(q)}&page-size=${MARKET_PAGE}&start-page=${n}`);
+  const byEan = new Map<string, VidalMarketItem>();
+  const keep = (xml: string) => {
+    for (const item of marketPackagesOf(xml)) if (!byEan.has(item.ean) && (!options.withoutPrescription || item.withoutPrescription)) byEan.set(item.ean, item);
+  };
+  const first = await page(1);
+  keep(first);
+  if (options.firstPageOnly || feedSize(first) < MARKET_PAGE) return [...byEan.values()];
+  for (let start = 2; start <= MARKET_PAGES; start += 4) {
+    const pages = await Promise.all(Array.from({ length: 4 }, (_, i) => start + i).filter((n) => n <= MARKET_PAGES).map((n) => page(n).catch(() => "")));
+    for (const xml of pages) if (xml) keep(xml);
+    if (pages.some((xml) => !xml || feedSize(xml) < MARKET_PAGE)) break;
+  }
+  return [...byEan.values()];
 }

@@ -6,6 +6,7 @@ import { Loader2, Plus, Search } from "lucide-react";
 import { searchMedicinesAction } from "@/server/actions/admin-central-advice";
 import type { MedicineSearch, PreviewPharmacy, TreeSummary } from "@/server/services/advice-hub";
 import { FILTER_PARAMS, HUB_FILTERS, countByFilter, matchesFilter, matchesHubQuery, medicineTerms, parseHubQuery, type HubFacets, type HubFilter } from "@/core/admin/advice-hub";
+import { OTHER_UNIVERSE, UNIVERSES } from "@/core/admin/advice-universe";
 import type { VigilanceView } from "@/core/ai/vigilance-catalog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,6 +61,7 @@ export function AdviceHub({
   const params = useSearchParams();
   const [filter, setFilter] = useState<HubFilter>(initialFilter);
   const [query, setQuery] = useState(initialQuery);
+  const [universe, setUniverse] = useState<string | null>(null);
   const [found, setFound] = useState<{ lookup: string; result: MedicineSearch } | null>(null);
   const [resolving, setResolving] = useState(false);
   const [adding, setAdding] = useState<{ kind: "RULE"; atc: string[]; title: string } | { kind: "ASSOCIATION"; familyId?: string } | null>(null);
@@ -99,7 +101,15 @@ export function AdviceHub({
 
   const counts = useMemo(() => countByFilter(items.map((item) => item.facets)), [items]);
   const cache = useMemo(() => new Map<string, string[]>(), []);
-  const shown = useMemo(() => items.filter((item) => matchesFilter(item.facets, filter) && matchesHubQuery(item.facets, parsed, medicines.codes, cache)), [items, filter, parsed, medicines.codes, cache]);
+  const inFilter = useMemo(() => items.filter((item) => matchesFilter(item.facets, filter) && matchesHubQuery(item.facets, parsed, medicines.codes, cache)), [items, filter, parsed, medicines.codes, cache]);
+  // Les univers (fondateur, 4 déc. 2026) : on travaille un univers à la fois (Peau, Probiotiques, Vétérinaire…), avec le
+  // nombre de conseils de chacun dans le filtre en cours.
+  const universes = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of inFilter) counts.set(item.facets.universe ?? OTHER_UNIVERSE.key, (counts.get(item.facets.universe ?? OTHER_UNIVERSE.key) ?? 0) + 1);
+    return [...UNIVERSES, OTHER_UNIVERSE].map((item) => ({ key: item.key, label: item.label, count: counts.get(item.key) ?? 0 })).filter((item) => item.count > 0);
+  }, [inFilter]);
+  const shown = useMemo(() => (universe ? inFilter.filter((item) => (item.facets.universe ?? OTHER_UNIVERSE.key) === universe) : inFilter), [inFilter, universe]);
 
   return (
     <div className="space-y-5">
@@ -153,6 +163,20 @@ export function AdviceHub({
           </button>
         ))}
       </div>
+
+      {filter !== "AVOID" && filter !== "FAMILIES" && filter !== "EQUIVALENTS" && (universes.length > 1 || universe !== null) && (
+        <div role="group" aria-label="Univers" className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card p-2.5">
+          <span className="px-1 text-[12px] font-semibold tracking-[0.06em] text-text-tertiary uppercase">Univers</span>
+          <button type="button" aria-pressed={universe === null} onClick={() => setUniverse(null)} className={cn("rounded-full border px-3 py-1 text-[12.5px] font-medium", universe === null ? "border-brand-600 bg-brand-50 text-brand-800" : "border-border-subtle text-text-secondary hover:text-text-primary")}>
+            Tous les univers <span className="tabular-nums opacity-70">{inFilter.length}</span>
+          </button>
+          {universes.map((item) => (
+            <button key={item.key} type="button" aria-pressed={universe === item.key} onClick={() => setUniverse(universe === item.key ? null : item.key)} className={cn("rounded-full border px-3 py-1 text-[12.5px] font-medium", universe === item.key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-border-subtle text-text-secondary hover:text-text-primary")}>
+              {item.label} <span className="tabular-nums opacity-70">{item.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {filter === "ROBOT" && <VidalBar pendingIds={shown.flatMap((item) => (item.type === "robot" && item.proposal.status === "PENDING" ? [item.proposal.id] : []))} />}
 

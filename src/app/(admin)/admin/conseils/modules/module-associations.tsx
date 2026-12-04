@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { ADVICE_MODULES, type AdviceModuleCode } from "@/core/ai/advice-modules";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { AssociationItem, NewAssociationForm, type AssociationCard, type FamilyChoice } from "../advice-control";
@@ -11,10 +10,10 @@ import { AssociationItem, NewAssociationForm, type AssociationCard, type FamilyC
  * Les associations d'un module (fondateur, 4 nov. 2026) : « un médicament déclencheur qui donne lieu à un conseil grâce à une
  * plante ». Elles ne passent au comptoir QUE dans les pharmacies qui ont choisi le module, et seulement une fois validées.
  */
-export function ModuleAssociations({ associations, families }: { associations: AssociationCard[]; families: FamilyChoice[] }) {
-  const [current, setCurrent] = useState<AdviceModuleCode>("PHYTOTHERAPIE");
+export function ModuleAssociations({ associations, families, modules }: { associations: AssociationCard[]; families: FamilyChoice[]; /** Tous les modules du catalogue (brouillons compris : on prépare leurs associations avant de les valider). */ modules: { code: string; label: string; status: string }[] }) {
+  const [current, setCurrent] = useState<string>(modules[0]?.code ?? "PHYTOTHERAPIE");
   const [adding, setAdding] = useState(false);
-  const meta = ADVICE_MODULES.find((item) => item.code === current)!;
+  const meta = modules.find((item) => item.code === current) ?? { code: current, label: current, status: "VALIDATED" };
   const shown = associations.filter((association) => association.module === current);
   return (
     <section className="mb-6 rounded-xl border border-border-subtle bg-surface-card p-4">
@@ -29,8 +28,8 @@ export function ModuleAssociations({ associations, families }: { associations: A
           Ajouter une association
         </Button>
       </div>
-      <div role="tablist" aria-label="Module" className="mb-4 inline-flex rounded-lg bg-surface-sunken p-1 text-[13px] font-medium">
-        {ADVICE_MODULES.map((item) => {
+      <div role="tablist" aria-label="Module" className="mb-4 inline-flex flex-wrap rounded-lg bg-surface-sunken p-1 text-[13px] font-medium">
+        {modules.map((item) => {
           const count = associations.filter((association) => association.module === item.code && association.status !== "REMOVED").length;
           return (
             <button
@@ -41,7 +40,7 @@ export function ModuleAssociations({ associations, families }: { associations: A
               onClick={() => setCurrent(item.code)}
               className={current === item.code ? "rounded-md bg-surface-card px-3 py-1.5 text-text-primary shadow-sm" : "rounded-md px-3 py-1.5 text-text-secondary hover:text-text-primary"}
             >
-              {item.label} <span className="tabular-nums text-text-tertiary">{count}</span>
+              {item.label} {item.status === "DRAFT" && <span className="text-[11px] text-warning-700">(brouillon)</span>} <span className="tabular-nums text-text-tertiary">{count}</span>
             </button>
           );
         })}

@@ -19,7 +19,7 @@ import {
 } from "../understanding";
 import { RECOMMENDATION_MIN_RELEVANCE, RECOMMENDATION_MIN_SCORE } from "@/config/constants";
 import { chooseAmongEquivalents } from "../ai/engines/tiebreak";
-import { productModule, type AdviceModuleCode } from "../ai/advice-modules";
+import { moduleOfProduct, type AdviceModuleChoice } from "../ai/advice-modules";
 import { declaredContraindicationFor, suggestionVigilances } from "../ai/engines/population-vigilance";
 import { matchesAny } from "../ai/engines/product-name";
 import { rangeRankFor, type PreferredRangeInput } from "../catalog/preferred-ranges";
@@ -267,7 +267,7 @@ export function runRequestPipeline(params: {
   /** Gammes privilégiées : départage de références équivalentes, jamais le score. */
   preferredRanges?: PreferredRangeInput[];
   /** Les modules de conseil de l'officine : une référence admise de ces modules passe devant (core/ai/advice-modules). */
-  adviceModules?: AdviceModuleCode[];
+  adviceModules?: AdviceModuleChoice[];
 }): RequestPipelineResult {
   const notes: string[] = [];
   const blocked: string[] = [];
@@ -326,7 +326,7 @@ export function runRequestPipeline(params: {
     const catalogById = new Map(candidates.map((c) => [c.product.id, c.product]));
     // Les modules de l'officine (phytothérapie, aromathérapie, médicaments conseil) : leurs références admises d'abord.
     const modules = params.adviceModules ?? [];
-    const inModule = modules.length ? valid.filter((item) => { const product = catalogById.get(item.productId); const code = product ? productModule(product) : null; return code !== null && modules.includes(code); }) : [];
+    const inModule = modules.length ? valid.filter((item) => { const product = catalogById.get(item.productId); return product ? moduleOfProduct(product, modules) !== null : false; }) : [];
     const pool = inModule.length > 0 ? inModule : valid;
     const best: ScoredRecommendation | null = pool.length
       ? chooseAmongEquivalents(pool, {

@@ -216,6 +216,8 @@ export type AdviceRule = {
      * devant la gamme choisie dans la console.
      */
     perStepBrands?: boolean;
+    /** Une routine d'un laboratoire (NHCO…) : seuls ses produits, jamais un autre en remplacement (fondateur, 4 déc. 2026). */
+    brandOnly?: boolean;
     /** Le nombre d'étapes en rayon sous lequel la routine s'efface au profit de ses conseils seuls. */
     minSteps?: number;
     steps: {
@@ -2514,7 +2516,7 @@ export function detectAdviceOpportunities(params: {
             stepIndex: index,
             stepCount: rule.routine!.steps.length,
             benefit: step.benefit,
-            ...(rule.routine!.perStepBrands ? { perStepBrands: true, brand: step.brand ?? null, ean: step.ean ?? null } : {}),
+            ...(rule.routine!.perStepBrands ? { perStepBrands: true, brand: step.brand ?? null, ean: step.ean ?? null, ...(rule.routine!.brandOnly && step.brand ? { brandOnly: true } : {}) } : {}),
             ...(rule.routine!.minSteps ? { minSteps: rule.routine!.minSteps } : {}),
           },
           category: step.category,

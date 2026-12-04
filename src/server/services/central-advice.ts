@@ -1,5 +1,4 @@
 import "server-only";
-import { ADVICE_MODULES } from "@/core/ai/advice-modules";
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma";
 import { prisma } from "@/server/db/client";
@@ -344,7 +343,10 @@ export type AssociationDraft = {
 
 export async function addCentralAssociation(admin: Admin, draft: AssociationDraft): Promise<{ ok: true; id: string } | Failure> {
   const adviceModule = draft.module ?? null;
-  if (adviceModule !== null && !ADVICE_MODULES.some((item) => item.code === adviceModule)) return { ok: false, error: "Module inconnu." };
+  if (adviceModule !== null) {
+    const { loadModuleCatalogue } = await import("./advice-modules");
+    if (!(await loadModuleCatalogue()).some((item) => item.code === adviceModule)) return { ok: false, error: "Module inconnu." };
+  }
   let familyName: string | null = null;
   if (draft.trigger.kind === "FAMILY") {
     const family = await prisma.triggerFamily.findFirst({ where: { id: draft.trigger.familyId, status: { not: "REMOVED" } }, select: { name: true } });
@@ -620,6 +622,21 @@ export type RoutineView = {
   steps: { label: string; brand: string | null; productName: string | null; tags: string[] }[];
   status: CentralStatus | "BUILT_IN";
   createdBy: string | null;
+  /** Le laboratoire d'une routine « 100 % laboratoire » (NHCO…). */
+  laboratory: string | null;
+  /** Ce que « Modifier » pré-remplit (fondateur, 4 déc. 2026 : « je veux pouvoir rentrer dans la routine et la modifier »). */
+  edit: RoutineEdit;
+};
+
+export type RoutineEdit = {
+  title: string;
+  theme: string;
+  medicines: string[];
+  atcPrefixes: string[];
+  laboratory: string | null;
+  shortReason: string;
+  counterScript: string;
+  steps: { label: string; category: string; tags: string[]; brand: string | null; ean: string | null; productName: string | null }[];
 };
 
 /** Les routines en ligne : celles de la console et celles du moteur, pour la page Gestion → Routines. */
@@ -642,6 +659,17 @@ export async function listRoutines(): Promise<RoutineView[]> {
       steps: definition.routine!.steps.map((step) => ({ label: step.label, brand: step.brand, productName: step.productName, tags: step.tags })),
       status: row.status,
       createdBy: row.decidedByName ?? null,
+      laboratory: definition.laboratory ?? null,
+      edit: {
+        title: definition.title,
+        theme: definition.theme ?? "",
+        medicines: definition.medicines ?? [],
+        atcPrefixes: definition.atcPrefixes,
+        laboratory: definition.laboratory ?? null,
+        shortReason: definition.shortReason,
+        counterScript: definition.counterScript,
+        steps: definition.routine!.steps.map((step) => ({ ...step })),
+      },
     }];
   });
   const builtIn = ADVICE_RULES.filter((rule) => rule.routine && !removed.has(rule.key)).map((rule): RoutineView => ({
@@ -654,6 +682,17 @@ export async function listRoutines(): Promise<RoutineView[]> {
     steps: rule.routine!.steps.map((step) => ({ label: step.label, brand: null, productName: null, tags: step.matchingTags })),
     status: "BUILT_IN",
     createdBy: null,
+    laboratory: null,
+    edit: {
+      title: rule.routine!.title,
+      theme: "",
+      medicines: [],
+      atcPrefixes: rule.atcPrefixes,
+      laboratory: null,
+      shortReason: rule.shortReasonTemplate,
+      counterScript: rule.counterScriptTemplate.includes("{product}") ? rule.counterScriptTemplate : `${rule.counterScriptTemplate} {product}`,
+      steps: rule.routine!.steps.map((step) => ({ label: step.label.slice(0, 40), category: step.category ?? rule.category, tags: step.matchingTags.filter((tag) => ADVICE_VOCABULARY.includes(tag)), brand: step.brand ?? null, ean: step.ean ?? null, productName: null })),
+    },
   }));
   return [...fromConsole, ...builtIn];
 }
@@ -699,4 +738,65 @@ export async function searchGammes(query: string): Promise<GammeHit[]> {
         .map((product) => ({ ean: product.ean, name: product.name, brand: product.brand, category: product.category, tags: [], inStock: product.inStock })),
     }))
     .filter((gamme) => gamme.products.length > 0);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tout le marché VIDAL (fondateur, 4 déc. 2026)
+// ---------------------------------------------------------------------------------------------------------------
+
+export type MarketHit = { ean: string; name: string; brand: string | null; itemType: string | null; inStock: boolean; known: boolean };
+
+/**
+ * « Tous les magnésiums du marché » : la recherche VIDAL complète, chaque produit marqué « en stock » s'il est en stock dans
+ * au moins une pharmacie cliente, « connu » s'il est dans un de leurs fichiers. Ceux en stock d'abord. Sans VIDAL configuré :
+ * une liste vide (la recherche dans les stocks reste là).
+ */
+export async function searchVidalMarket(query: string, options: { withoutPrescription?: boolean; firstPageOnly?: boolean } = {}): Promise<{ configured: boolean; results: MarketHit[] }> {
+  const { vidalConfigured, vidalMarket } = await import("@/server/vidal/facts");
+  if (!vidalConfigured()) return { configured: false, results: [] };
+  const items = await vidalMarket(query, options).catch(() => []);
+  if (items.length === 0) return { configured: true, results: [] };
+  const rows = await prisma.product.findMany({
+    where: { deletedAt: null, ean: { in: items.map((item) => item.ean) }, pharmacy: { isDemo: false } },
+    select: { ean: true, stockItem: { select: { quantity: true } } },
+  });
+  const known = new Set<string>();
+  const inStock = new Set<string>();
+  for (const row of rows) {
+    if (!row.ean) continue;
+    known.add(row.ean);
+    if ((row.stockItem?.quantity ?? 0) > 0) inStock.add(row.ean);
+  }
+  return {
+    configured: true,
+    results: items
+      .map((item) => ({ ean: item.ean, name: item.name, brand: item.company, itemType: item.itemType, inStock: inStock.has(item.ean), known: known.has(item.ean) }))
+      .sort((a, b) => Number(b.inStock) - Number(a.inStock) || Number(b.known) - Number(a.known) || a.name.localeCompare(b.name, "fr")),
+  };
+}
+
+/**
+ * « Modifier » une routine (fondateur, 4 déc. 2026). Une routine de la console est réécrite à sa place ; une routine du moteur
+ * (PharmaBoost) devient une routine de la console — sa copie modifiée — et l'originale est retirée. Dans les deux cas, la
+ * routine repasse « à valider » : elle ne revient au comptoir qu'une fois validée par Adam ou Donna.
+ */
+export async function editRoutine(admin: Admin, ruleKey: string, raw: unknown): Promise<{ ok: true; ruleKey: string; title: string } | Failure> {
+  const parsed = parseCustomRuleDefinition(raw);
+  if (!parsed.ok) return parsed;
+  if (!parsed.value.routine) return { ok: false, error: "Une routine compte au moins deux étapes." };
+  const builtIn = ADVICE_RULES.find((rule) => rule.key === ruleKey && rule.routine);
+  if (builtIn) {
+    const created = await addCustomRule(admin, parsed.value);
+    if (!created.ok) return created;
+    const removed = await decideRule(admin, ruleKey, "REMOVE");
+    if (!removed.ok) return removed;
+    await recordAudit({ action: "central_advice.rule_edited", entityType: "AdviceRule", entityId: created.ruleKey, platformAdminId: admin.id, metadata: { from: ruleKey, title: parsed.value.title } });
+    return { ok: true, ruleKey: created.ruleKey, title: parsed.value.title };
+  }
+  const existing = await prisma.centralAdviceRule.findUnique({ where: { ruleKey }, select: { source: true, definition: true } });
+  const current = existing?.source === "CUSTOM" ? parseCustomRuleDefinition(existing.definition) : null;
+  if (!current?.ok || !current.value.routine) return { ok: false, error: "Routine introuvable." };
+  await prisma.centralAdviceRule.update({ where: { ruleKey }, data: { definition: parsed.value as never, status: "ACTIVE", ruleVersion: null, decidedAt: null, decidedByAdminId: admin.id, decidedByName: admin.fullName } });
+  await recordAudit({ action: "central_advice.rule_edited", entityType: "AdviceRule", entityId: ruleKey, platformAdminId: admin.id, metadata: { before: current.value, after: parsed.value } });
+  return { ok: true, ruleKey, title: parsed.value.title };
 }

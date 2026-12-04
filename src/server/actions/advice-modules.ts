@@ -5,8 +5,7 @@ import { z } from "zod";
 import { requirePermission } from "@/server/auth/session";
 import { requirePlatformSession } from "@/server/auth/platform-session";
 import { PERMISSIONS } from "@/server/rbac/permissions";
-import { ADVICE_MODULES } from "@/core/ai/advice-modules";
-import { saveAdviceModules } from "@/server/services/advice-modules";
+import { applyModuleOperation, saveAdviceModules } from "@/server/services/advice-modules";
 import { fail, ok, type ActionResult } from "./types";
 
 /**
@@ -14,7 +13,8 @@ import { fail, ok, type ActionResult } from "./types";
  * jamais un identifiant reçu) ; l'équipe PharmaBoost peut régler ceux de n'importe quelle pharmacie depuis la console.
  */
 
-const codesSchema = z.array(z.enum(ADVICE_MODULES.map((item) => item.code) as [string, ...string[]])).max(ADVICE_MODULES.length);
+// Les codes sont revérifiés contre le catalogue VALIDÉ par le service : un brouillon ou un code inconnu ne s'enregistre pas.
+const codesSchema = z.array(z.string().regex(/^[A-Z0-9_]{2,48}$/)).max(40);
 
 const message = (count: number) => (count === 0 ? "Aucun module : PharmaBoost choisit le meilleur produit, sans orientation." : "Vos modules sont enregistrés : ils passent devant dès la prochaine vente.");
 
@@ -36,4 +36,27 @@ export async function savePharmacyModulesAction(payload: { pharmacyId: string; m
   if (!result.ok) return fail(result.error);
   revalidatePath("/admin/conseils/modules");
   return ok(null, "Modules enregistrés pour cette pharmacie, dès la prochaine vente.");
+}
+
+const draftSchema = z.object({ label: z.string().max(120), short: z.string().max(60).optional(), description: z.string().max(400).optional(), gammes: z.array(z.string().max(80)).max(80).optional() });
+const operationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("CREATE"), draft: draftSchema }),
+  z.object({ kind: z.literal("UPDATE"), code: z.string().max(48), draft: draftSchema }),
+  z.object({ kind: z.literal("VALIDATE"), code: z.string().max(48) }),
+  z.object({ kind: z.literal("UNVALIDATE"), code: z.string().max(48) }),
+  z.object({ kind: z.literal("DELETE"), code: z.string().max(48) }),
+]);
+
+const OPERATION_MESSAGES = { CREATE: "Module créé en brouillon : aucune pharmacie ne le voit avant sa validation.", UPDATE: "Module enregistré.", VALIDATE: "Module validé : les pharmacies peuvent le choisir.", UNVALIDATE: "Module remis en brouillon : les pharmacies ne le voient plus.", DELETE: "Module supprimé." } as const;
+
+/** Le catalogue des modules (fondateur, 4 déc. 2026) : créer, compléter les gammes, valider un par un. Équipe PharmaBoost. */
+export async function moduleOperationAction(payload: z.input<typeof operationSchema>): Promise<ActionResult<null>> {
+  const session = await requirePlatformSession();
+  const parsed = operationSchema.safeParse(payload);
+  if (!parsed.success) return fail("Module invalide.");
+  const result = await applyModuleOperation(parsed.data, session.admin.id);
+  if (!result.ok) return fail(result.error);
+  revalidatePath("/admin/conseils/modules");
+  revalidatePath("/parametres/laboratoires/modules");
+  return ok(null, OPERATION_MESSAGES[parsed.data.kind]);
 }

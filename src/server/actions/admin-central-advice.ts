@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePlatformSession } from "@/server/auth/platform-session";
-import { addCentralAssociation, addCustomRule, decideCentralAssociation, decideRule, editCentralAssociation, editRule, revertCentralAssociation, revertRule } from "@/server/services/central-advice";
+import { addCentralAssociation, addCustomRule, decideCentralAssociation, decideRule, editCentralAssociation, editRoutine, editRule, revertCentralAssociation, revertRule } from "@/server/services/central-advice";
 import { previewMedicineAdvice, resolveMedicineSearch, type AdvicePreview, type MedicineSearch } from "@/server/services/advice-hub";
 import { createTriggerFamily, previewFamilyTerms, setTriggerFamilyMember, setTriggerFamilyRemoved, updateTriggerFamily, type FamilyProduct } from "@/server/services/trigger-families";
 import { saveFamilyRanking } from "@/server/services/advice-priorities";
@@ -40,6 +40,17 @@ export async function addCentralRuleAction(payload: unknown): Promise<ActionResu
   if (!result.ok) return fail(result.error);
   revalidatePath("/admin/conseils");
   return ok(null, `« ${result.definition.title} » est en ligne dans toutes les pharmacies. Il reste « à relire » jusqu'à votre validation.`);
+}
+
+/** « Modifier » une routine : réécrite (ou copiée depuis le moteur), elle repasse « à valider ». */
+export async function editRoutineAction(payload: { ruleKey: string; definition: unknown }): Promise<ActionResult<null>> {
+  const session = await requirePlatformSession();
+  if (typeof payload?.ruleKey !== "string" || payload.ruleKey.length > 80) return fail("Routine introuvable.");
+  const result = await editRoutine({ id: session.admin.id, fullName: session.admin.fullName }, payload.ruleKey, payload.definition);
+  if (!result.ok) return fail(result.error);
+  revalidatePath("/admin/conseils/routines");
+  revalidatePath("/admin/conseils");
+  return ok(null, `« ${result.title} » est modifiée. Validez-la pour qu'elle revienne au comptoir.`);
 }
 
 const associationSchema = z.object({

@@ -1,15 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { AdviceModuleCode } from "@/core/ai/advice-modules";
 import { savePharmacyModulesAction } from "@/server/actions/advice-modules";
-import { ModulePicker } from "@/components/advice/module-picker";
+import { ModulePicker, type PickableModule } from "@/components/advice/module-picker";
 import { Input } from "@/components/ui/field";
 
-type Pharmacy = { id: string; name: string; city: string | null; isDemo: boolean; modules: AdviceModuleCode[] };
+type Pharmacy = { id: string; name: string; city: string | null; isDemo: boolean; modules: string[] };
 
 /** Chaque pharmacie et ses modules, modifiables un par un. */
-export function PharmacyModules({ pharmacies }: { pharmacies: Pharmacy[] }) {
+export function PharmacyModules({ pharmacies, modules }: { pharmacies: Pharmacy[]; /** Les modules VALIDÉS, seuls à se cocher. */ modules: PickableModule[] }) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -29,7 +28,7 @@ export function PharmacyModules({ pharmacies }: { pharmacies: Pharmacy[] }) {
               {pharmacy.city && <span className="font-normal text-text-tertiary"> · {pharmacy.city}</span>}
               {pharmacy.isDemo && <span className="ml-2 rounded-full bg-surface-sunken px-1.5 py-0.5 text-[10.5px] font-semibold text-text-tertiary">Démo</span>}
             </p>
-            <ModulePicker compact initial={pharmacy.modules} onSave={(modules) => savePharmacyModulesAction({ pharmacyId: pharmacy.id, modules })} />
+            <ModulePicker compact modules={modules} initial={pharmacy.modules} onSave={(modules) => savePharmacyModulesAction({ pharmacyId: pharmacy.id, modules })} />
           </li>
         ))}
         {shown.length === 0 && <li className="text-[13px] text-text-secondary">Aucune pharmacie.</li>}

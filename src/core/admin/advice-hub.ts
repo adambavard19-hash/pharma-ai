@@ -49,6 +49,8 @@ export type HubFacets = {
   atcPrefixes: string[];
   /** Tout ce qu'on peut chercher : textes, médicaments, familles, produits, étiquettes, exclusions, sources. */
   searchText: string;
+  /** L'univers où il se range (Peau, Probiotiques, Vétérinaire…) : voir core/admin/advice-universe.ts. */
+  universe?: string;
 };
 
 /** Un conseil passe-t-il ce filtre ? « Tous » montre tout sauf ce qui est retiré ; « Retirés » ne montre que cela. */

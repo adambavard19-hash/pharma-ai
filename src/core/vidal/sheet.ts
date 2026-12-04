@@ -217,3 +217,36 @@ export function packageOf(xml: string): VidalPackage | null {
     company: holder && holder !== "Inconnu" ? holder : null,
   };
 }
+
+/** Un produit du marché pour le choisir dans la console : commercialisé (ou nouveau), avec code-barres. */
+export type VidalMarketItem = { vidalId: string; ean: string; name: string; company: string | null; itemType: string | null; withoutPrescription: boolean };
+
+/**
+ * Tous les conditionnements d'une page de `packages?q=…` (fondateur, 4 déc. 2026 : « tous les magnésiums du marché ») : le flux
+ * donne déjà le code-barres, le statut et le laboratoire de chacun, sans relire chaque fiche. Écartés : supprimés, sans
+ * code-barres. « Nouveau » compte comme commercialisé.
+ */
+export function marketPackagesOf(xml: string): VidalMarketItem[] {
+  const out: VidalMarketItem[] = [];
+  for (const entry of parseFeed(xml).entries) {
+    const vidalId = vidalNumber(entry.id, "package");
+    const ean = (field(entry, "ean") ?? "").replace(/\D/g, "");
+    const status = entry.fields.marketStatus?.[0]?.attrs.name ?? "";
+    if (!vidalId || ean.length < 8 || (status !== "AVAILABLE" && status !== "NEW")) continue;
+    const holder = (entry.fields.company ?? []).find((c) => c.attrs.type === "HOLDER")?.text?.trim() ?? null;
+    out.push({
+      vidalId,
+      ean,
+      name: (field(entry, "name") ?? entry.title).trim(),
+      company: holder && holder !== "Inconnu" ? holder : null,
+      itemType: entry.fields.itemType?.[0]?.attrs.name ?? null,
+      withoutPrescription: field(entry, "withoutPrescription") === "true",
+    });
+  }
+  return out;
+}
+
+/** Le nombre d'entrées d'une page (pour savoir s'il y en a une suivante), même supprimées. */
+export function feedSize(xml: string): number {
+  return parseFeed(xml).entries.length;
+}

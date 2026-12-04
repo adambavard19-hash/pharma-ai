@@ -151,7 +151,7 @@ describe("les associations communes à toutes les officines", () => {
   });
 
   it("les associations d'un module ne sont lues que pour une pharmacie qui a choisi ce module", async () => {
-    mocks.loadAdviceModules.mockResolvedValue(["PHYTOTHERAPIE"]);
+    mocks.loadAdviceModules.mockResolvedValue([{ code: "PHYTOTHERAPIE", gammes: [] }]);
     await loadAssociationInput(SCOPE, [line(0, "CORYZALIA, comprimé orodispersible")]);
     expect(mocks.loadAdviceModules).toHaveBeenCalledWith("ph_1");
     expect(mocks.prisma.centralAssociation.findMany.mock.calls[0][0].where).toEqual({ status: "VALIDATED", OR: [{ module: null }, { module: { in: ["PHYTOTHERAPIE"] } }] });
