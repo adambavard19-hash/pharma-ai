@@ -1,3 +1,4 @@
+import { formExclusionsFor } from "@/core/ai/engines/product-form";
 import { drugRoutesOf } from "@/core/associations/routes";
 import type { PopulationVigilanceRule } from "./population-vigilance";
 import { applyPriorityRankings, type PriorityRankings } from "../priority-ranking";
@@ -2500,8 +2501,12 @@ export function detectAdviceOpportunities(params: {
     // Une exclusion due au PATIENT (un enfant, une grossesse) est absolue : aucune formule préférée ne la lève — un motif
     // préféré lève une exclusion fixe (matching.ts), et « AROMAFORCE », préféré quand le nez est bouché, reviendrait alors
     // chez un enfant de 2 ans malgré ses huiles essentielles.
+    // Jamais une brosse à dents pour un conseil qui n'en parle pas (Donna, 5 déc. 2026) : exclusion absolue comme celles du
+    // patient, aucun motif préféré ne la lève. Une routine garde ses étapes : le produit y est choisi étape par étape.
+    const formExclusions = rule.routine ? [] : formExclusionsFor(rule.title, rule.shortReasonTemplate, rule.counterScriptTemplate, rule.patientReasonTemplate);
+    const absoluteExclude = [...patientExclude, ...formExclusions];
     const guarded = (patterns: string[]) =>
-      patientExclude.length === 0 ? patterns : patterns.map((pattern) => String.raw`^(?!.*(?:${patientExclude.join("|")}))(?=.*?(?:${pattern}))`);
+      absoluteExclude.length === 0 ? patterns : patterns.map((pattern) => String.raw`^(?!.*(?:${absoluteExclude.join("|")}))(?=.*?(?:${pattern}))`);
     const variants: { suffix: string; tags: string[]; exclude: string[]; prefer: string[]; routine: AdviceOpportunityResult["routine"]; category?: ProductCategoryCode }[] = rule.routine
       ? rule.routine.steps.map((step, index) => ({
           suffix: `:${step.key}`,
@@ -2521,7 +2526,7 @@ export function detectAdviceOpportunities(params: {
           },
           category: step.category,
         }))
-      : [{ suffix: "", tags: rule.matchingTags, exclude: [...(rule.productExclude ?? []), ...patientExclude], prefer: guarded([...contextGuarded(contextPrefer, rule.productExclude ?? []), ...(rule.productPrefer ?? []), ...patientPrefer]), routine: null }];
+      : [{ suffix: "", tags: rule.matchingTags, exclude: [...(rule.productExclude ?? []), ...patientExclude, ...formExclusions], prefer: guarded([...contextGuarded(contextPrefer, rule.productExclude ?? []), ...(rule.productPrefer ?? []), ...patientPrefer]), routine: null }];
 
     for (const variant of variants) byKey.set(rule.key + variant.suffix, {
       key: rule.key + variant.suffix,

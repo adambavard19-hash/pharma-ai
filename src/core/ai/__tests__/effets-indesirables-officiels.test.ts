@@ -29,14 +29,14 @@ const CATALOG = [
   product({ id: "salive", name: "SPRAY BOUCHE SECHE 50 ML", category: "HYGIENE", subCategory: null, matchingTags: ["bouche sèche", "salive", "hygiène bucco-dentaire"], commercialClaims: [], stockQuantity: 5 }),
 ];
 
-function analyse(drugs: DrugClassification[]) {
+function analyse(drugs: DrugClassification[], catalog = CATALOG) {
   const understanding = deriveUnderstanding({ drugs, patient: { ageYears: 52, sex: "MALE", isPregnant: false, isBreastfeeding: false }, providerId: "anthropic:test", model: "test" });
   const classification = drugs[0];
   return runAnalysisPipeline({
     lines: [{ lineIndex: 0, drugName: DRUG_NAME, posology: null, durationDays: null, confirmed: true }],
     knowledge: new Map([[DRUG_NAME.toLowerCase(), classification ? classifiedDrugKnowledge({ key: DRUG_NAME.toLowerCase(), drugName: DRUG_NAME, form: null, classification, publishedSubstance: classification.substance, model: "test" }) : null]]),
     patient: patient({ sex: "MALE", ageYears: 52 }),
-    catalog: CATALOG,
+    catalog,
     rules: [],
     history: {},
     explanations: [],
@@ -73,6 +73,21 @@ describe("règle « sécheresse buccale » ouverte par un effet officiel, sans m
     expect(keys(analyse(drugs))).toContain("dry-mouth-hygiene");
     // Une règle qui affirme la classe (CLASS_ONLY) ne s'ouvre jamais sur un simple effet : pas de probiotique « sous antibiotique ».
     expect(keys(analyse(drugs))).not.toContain("digestive-tolerance-antibiotics");
+  });
+});
+
+describe("jamais une recharge de brosse à dents pour une bouche sèche (Donna, 5 déc. 2026)", () => {
+  const BRUSH = product({ id: "inava", name: "BDEN INAVA POWER RECH ROSE GOLD", category: "HYGIENE", subCategory: null, matchingTags: ["hygiène bucco-dentaire", "bouche sèche"], commercialClaims: [], stockQuantity: 12 });
+  it("seule la recharge en stock : aucun conseil plutôt qu'une brosse", () => {
+    const { drugs } = applyOfficialSideEffects([officialFamily], [LINE], OFFICIAL);
+    const result = analyse(drugs, [BRUSH]);
+    expect(result.recommendations.map((rec) => rec.productId)).not.toContain("inava");
+  });
+  it("spray et recharge en stock : le spray, jamais la recharge, même en second choix", () => {
+    const { drugs } = applyOfficialSideEffects([officialFamily], [LINE], OFFICIAL);
+    const result = analyse(drugs, [BRUSH, ...CATALOG]);
+    expect(result.recommendations.map((rec) => rec.productId)).toContain("salive");
+    expect(JSON.stringify(result.recommendations)).not.toContain("inava");
   });
 });
 
