@@ -247,8 +247,9 @@ function StepNumber({ n }: { n: number }): ReactNode {
   return <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white" style={{ background: ROUTINE_DOT }}>{n}</span>;
 }
 
-/** La photo studio de l'étape ; sans photo studio, une case vide discrète (jamais une photo amateur). */
+/** La photo studio de l'étape ; sans photo studio, RIEN (fondateur, 6 déc. 2026 : « quand tu ne connais pas la photo, n'affiche rien »). */
 function Photo({ step, size }: { step: RoutineStep; size: number }): ReactNode {
+  if (!step.image) return null;
   return (
     <span className="inline-flex shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-[#E3EBE8]" style={{ width: size, height: size }}>
       {step.image ? (

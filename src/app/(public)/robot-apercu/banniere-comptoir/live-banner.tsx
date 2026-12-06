@@ -13,6 +13,8 @@ const ITEMS: IslandAdvice[] = [
     name: "AEQUASYAL SPRAY BUCCAL 20ML",
     drug: "ZOLPIDEM ZENTIVA 10 mg",
     price: "12,90 €",
+    challenge: true,
+    challengeLabel: "Laboratoire · 1 € par boîte",
     stock: "IN_STOCK",
     quantity: 6,
     reason: "Sécheresse buccale fréquemment rapportée sous zolpidem.",
@@ -32,13 +34,15 @@ const ITEMS: IslandAdvice[] = [
         { ask: 1, label: "Oui", say: "Un gel sans sucre, à étaler sur les gencives et sous l'appareil.", product: { name: "BIOXTRA GEL BUCCAL 50ML", price: "10,90 €" } },
         { ask: 1, label: "Non", say: "Le spray convient." },
       ],
-      alternatives: [{ name: "GUM HYDRAL GEL HUMECTANT 50ML", price: "9,50 €" }],
+      alternatives: [{ name: "GUM HYDRAL GEL HUMECTANT 50ML", price: "9,50 €", stock: "IN_STOCK", quantity: 4 }],
     },
   },
   {
     name: "LACTIBIANE ATB 10 GELULES",
     drug: "AMOXICILLINE BIOGARAN 1 g",
     price: "11,90 €",
+    overstock: true,
+    shortDate: "03/2027",
     stock: "LOW_STOCK",
     quantity: 2,
     reason: "Sous antibiotique, la flore intestinale est fragilisée.",
@@ -51,10 +55,28 @@ const ITEMS: IslandAdvice[] = [
       description: "",
       more: { contraindications: 0, usage: 0 },
       cut: false,
-      alternatives: [{ name: "ULTRA-LEVURE 200 MG 10 GELULES", price: "7,20 €" }],
+      alternatives: [{ name: "ULTRA-LEVURE 200 MG 10 GELULES", price: "7,20 €", stock: "IN_STOCK", quantity: 9 }],
     },
   },
 ];
+
+/** Une étape de routine d'exemple : nettoyer, hydrater, protéger (sous isotrétinoïne). */
+function step(name: string, price: string, quantity: number, label: string, index: number, usage: string): IslandAdvice {
+  return {
+    name,
+    drug: "ISOTRETINOINE BIOGARAN 20 mg",
+    price,
+    stock: "IN_STOCK",
+    quantity,
+    sheet: { name, reasons: ["Sous isotrétinoïne, la peau et les lèvres deviennent très sèches."], script: "", contraindications: [], usage: [{ text: usage }], description: "", more: { contraindications: 0, usage: 0 }, cut: false, routine: { key: "routine-iso", title: "Peau sèche sous isotrétinoïne", step: label, index, count: 3 } },
+  };
+}
+
+ITEMS.push(
+  step("CERAVE CREME LAVANTE HYDRATANTE 236ML", "11,50 €", 8, "Nettoyer", 0, "Matin et soir, sur peau humide, rincer."),
+  step("AVENE XERACALM AD BAUME 200ML", "17,90 €", 4, "Hydrater", 1, "Matin et soir sur le visage et le corps."),
+  step("URIAGE BARIEDERM CICA LEVRES 15ML", "7,40 €", 12, "Protéger les lèvres", 2, "Plusieurs fois par jour."),
+);
 
 export function LiveBanner({ opened }: { opened: boolean }) {
   const [open, setOpen] = useState(opened);

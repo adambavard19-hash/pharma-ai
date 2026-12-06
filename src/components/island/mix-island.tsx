@@ -277,6 +277,16 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
     </div>
   );
 
+  if (cards && routine && routineOpen) {
+    // La routine ouverte prend aussi la place de la liste (6 déc. 2026) : une seule bannière à l'écran.
+    return (
+      <>
+        <style>{`${ROUTINE_CSS}\n${SCAN_CSS}\n${CARDS_CSS}`}</style>
+        <RoutineIsland routine={routine.view} width={narrow ? 248 : 256} cards onClose={() => setRoutineOpen(false)} />
+      </>
+    );
+  }
+
   if (cards && open && !routineOpen) {
     // Le conseil ouvert PREND LA PLACE de la liste (fondateur, 6 déc. 2026 : « c'est beaucoup trop gros, on comprend rien ») : une
     // seule bannière à l'écran, la croix ramène à la liste.
@@ -415,7 +425,11 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                           </span>
                         ))}
                       </span>
-                      <span className="min-w-0 flex-1 text-[12.5px] font-semibold">Routine · {routine.view.steps.length} produits</span>
+                      <span className="min-w-0 flex-1">
+                        {routine.view.drug && <span className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: "#6B4FD8" }}>Routine pour {routine.view.drug}</span>}
+                        <span className="block text-[12.5px] leading-[16px] font-bold break-words">{routine.view.title}</span>
+                        <span className="block text-[11px]" style={{ color: L.muted }}>{routine.view.steps.length} produits, étape par étape</span>
+                      </span>
                       <ChevronDown className={`size-4 transition-transform ${routineOpen ? "rotate-180" : ""}`} style={{ color: L.muted }} aria-hidden="true" />
                     </button>
                   </div>
@@ -429,8 +443,6 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
             </div>
           </div>
         </IslandShell>
-        {/* La routine s'ouvre dans sa deuxième bannière, comme la version en ligne (fondateur, 29 oct. 2026 : « j'aurais voulu garder ça »). */}
-        {routine && routineOpen && <RoutineIsland routine={routine.view} width={cardsWidth} cards onClose={() => setRoutineOpen(false)} />}
       </>
     );
   }
@@ -1001,7 +1013,16 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
   const caution = cautionOf(item.sheet);
   const answers = (item.sheet?.answers ?? []).filter((answer) => !sendsToDoctor(answer));
   const useful = (item.sheet?.ask ?? []).some((_, q) => answers.some((answer) => answer.ask === q));
-  const others = item.sheet?.alternatives ?? [];
+  // « Autre choix en stock » (fondateur, 6 déc. 2026 : « quand on clique dessus, il faut qu'il se passe quelque chose ») : un clic
+  // le met à la place du produit conseillé — nom, prix, stock — et le produit conseillé passe en « autre choix ». Un second clic
+  // revient. Sa prise et ses précautions ne sont pas celles du produit conseillé : on renvoie à sa notice.
+  const [picked, setPicked] = useState<number | null>(null);
+  const allOthers = item.sheet?.alternatives ?? [];
+  const pick = picked !== null ? allOthers[picked] : undefined;
+  const shown: Pick<IslandAdvice, "name" | "price" | "stock" | "quantity" | "image"> = pick ? { name: pick.name, price: pick.price, stock: (pick.stock as IslandAdvice["stock"]) ?? "UNKNOWN", quantity: pick.quantity } : item;
+  const others: { name: string; price?: string; back?: boolean; at?: number }[] = pick
+    ? [{ name: item.name, price: item.price && item.stock !== "UNKNOWN" ? item.price : undefined, back: true }, ...allOthers.map((other, at) => ({ ...other, at })).filter((other) => other.at !== picked)]
+    : allOthers.map((other, at) => ({ name: other.name, price: other.price, at }));
   const section = "text-[9.5px] font-bold tracking-[0.12em] uppercase";
   return (
     // « crd-light » : blanc et arrondi dès la première image — sur le poste, la fenêtre montrait un rond noir le temps
@@ -1014,22 +1035,23 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
         <div className="crd-pad relative p-2">
           <div data-ile-mix-carte="" className="space-y-2 rounded-[18px] bg-white p-2.5 text-left shadow-[0_12px_32px_-18px_rgba(15,43,38,0.55)]" style={{ color: L.ink }}>
             <div className="flex items-start gap-2">
-              {item.image ? (
+              {shown.image ? (
                 <span className="inline-flex size-[40px] shrink-0 items-center justify-center rounded-[10px] bg-white ring-1 ring-[#E3EBE8]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- photo studio locale */}
-                  <img src={item.image} alt="" width={36} height={36} className="size-full object-contain p-0.5" />
+                  <img src={shown.image} alt="" width={36} height={36} className="size-full object-contain p-0.5" />
                 </span>
               ) : null}
               <div className="min-w-0 flex-1">
                 {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {item.drug}</p>}
-                <p className="text-[13.5px] leading-[17px] font-bold break-words">{item.name}</p>
+                <p data-ile-mix-nom="" className="text-[13.5px] leading-[17px] font-bold break-words">{shown.name}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
-                  {item.price && item.stock !== "UNKNOWN" && <span className="text-[13px] font-bold tabular-nums" style={{ color: L.green }}>{item.price}</span>}
-                  <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(item), background: stockTint(item) }}>
-                    <span className="size-1.5 rounded-full" style={{ background: stockInk(item) }} />
-                    {stockLabel(item)}
+                  {shown.price && shown.stock !== "UNKNOWN" && <span className="text-[13px] font-bold tabular-nums" style={{ color: L.green }}>{shown.price}</span>}
+                  <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(shown as IslandAdvice), background: stockTint(shown as IslandAdvice) }}>
+                    <span className="size-1.5 rounded-full" style={{ background: stockInk(shown as IslandAdvice) }} />
+                    {stockLabel(shown as IslandAdvice)}
                   </span>
                 </p>
+                {pick && <p className="mt-0.5 text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa notice.</p>}
               </div>
               {onClose && (
                 <button type="button" onClick={onClose} aria-label="Revenir aux conseils" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0F2F2A]/8 text-[#0F2F2A] hover:bg-[#0F2F2A]/15">
@@ -1044,18 +1066,18 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 <button type="button" onClick={onCancelSold} className="text-[10.5px] font-semibold underline-offset-2 hover:underline" style={{ color: L.muted }}>Annuler</button>
               </p>
             )}
-            {take.length > 0 && (
+            {!pick && take.length > 0 && (
               <div data-ile-mix-prise="">
                 <p className={section} style={{ color: L.green }}>Comment le prendre</p>
                 <div className="text-[12px] leading-[16px]">{take.map((line) => <p key={line}>{line}</p>)}</div>
               </div>
             )}
-            {caution && (
+            {!pick && caution && (
               <p data-ile-mix-ci="" className="rounded-lg px-2 py-1 text-[11.5px] leading-[15px] font-semibold" style={{ background: "#FEF3F2", color: "#B42318" }}>
                 ⚠ {caution}
               </p>
             )}
-            {useful && (
+            {!pick && useful && (
               <div data-ile-mix-questions="">
                 <p className={`${section} mb-1`} style={{ color: L.green }}>Demandez au patient</p>
                 <Ask key={item.name} item={item} />
@@ -1063,13 +1085,17 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
             )}
             {(others.length > 0 || alternatives.length > 0) && (
               <div data-ile-mix-alternative="">
-                <p className={section} style={{ color: L.muted }}>Autre choix en stock</p>
+                <p className={section} style={{ color: L.muted }}>{pick ? "Les autres choix" : "Autre choix en stock"}</p>
                 <div className="mt-1 space-y-1">
                   {others.map((other) => (
-                    <div key={other.name} className="flex items-center gap-2 rounded-lg border px-2 py-1" style={{ borderColor: "#E3EBE8" }}>
-                      <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">{other.name}</span>
-                      {other.price && item.stock !== "UNKNOWN" && <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
-                    </div>
+                    <button key={other.name} type="button" data-ile-mix-autre="" onClick={() => setPicked(other.back ? null : (other.at ?? null))} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
+                      <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">
+                        {other.back && <span className="block text-[9.5px] font-bold tracking-[0.08em] uppercase" style={{ color: L.green }}>Revenir au conseil</span>}
+                        {other.name}
+                      </span>
+                      {other.price && <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
+                      <ChevronRight className="size-3.5 shrink-0" style={{ color: L.muted }} aria-hidden="true" />
+                    </button>
                   ))}
                   {alternatives.map(({ item: other, go }) => (
                     <button key={other.name} type="button" onClick={go} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
