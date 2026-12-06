@@ -324,12 +324,15 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                       >
                         <CardPhoto src={advice.image} name={advice.name} />
                         <span className="min-w-0 flex-1">
+                          {/* Le médicament de la vente en premier, en haut à gauche (fondateur, 6 déc. 2026 : « le médicament de base en
+                              haut à gauche, c'est pas mal »). */}
+                          {advice.drug && <span data-ile-mix-pour="" className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {advice.drug}</span>}
                           {/* Le nom ENTIER, jamais coupé de « … », à côté de la coche « Vendu » (fondateur, 29 oct. puis 2 nov. 2026). */}
                           <span className="flex items-start gap-1.5 text-[13px] leading-[16px] font-bold">
                             <span className="min-w-0 break-words">{advice.name}</span>
                             {sold(head) && <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={3} style={{ color: L.green }} aria-label="Vendu" />}
                           </span>
-                          {advice.drug && <span className="block text-[11px] leading-[14px] break-words" style={{ color: L.muted }}>pour {advice.drug}</span>}
+                          {advice.sheet?.usage[0]?.text && <span data-ile-mix-prise="" className="mt-0.5 line-clamp-2 block text-[11px] leading-[14px]" style={{ color: L.muted }}>{advice.sheet.usage[0].text}</span>}
                           <span data-ile-mix-repere="" className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold">
                             {/* Le prix et la marge sous le nom (2 nov. 2026) : le nom prend toute la largeur, la bannière reste basse. Le
                                 prix seulement avec un stock fiable (jamais un chiffre douteux) ; « Marge » en toutes lettres. */}
@@ -344,6 +347,19 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                             {advice.challenge && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEFFC2] px-1.5 text-[#3F5A00]"><Star className="size-3 fill-current" aria-hidden="true" />{T.challenge}</span>}
                             {advice.shortDate && <span className="inline-flex items-center gap-1 text-[#C23A2B]"><Hourglass className="size-3" aria-hidden="true" />{advice.shortDate}</span>}
                           </span>
+                          {/* La contre-indication, en rouge, quand la fiche en a une (fondateur, 6 déc. 2026). */}
+                          {advice.sheet?.contraindications[0]?.text && (
+                            <span data-ile-mix-ci="" className="mt-1 line-clamp-2 block rounded-md px-1.5 py-0.5 text-[10.5px] leading-[13px] font-semibold" style={{ background: "#FEF3F2", color: "#B42318" }}>
+                              ⚠ {advice.sheet.contraindications[0].text}
+                            </span>
+                          )}
+                          {/* Un autre choix du stock, au même usage (fondateur, 6 déc. 2026 : « autre choix en stock, c'est bien »). */}
+                          {advice.sheet?.alternatives?.[0] && (
+                            <span data-ile-mix-autre="" className="mt-1 block text-[10.5px] leading-[13px] break-words" style={{ color: L.muted }}>
+                              Autre choix en stock : <span className="font-semibold" style={{ color: L.ink }}>{advice.sheet.alternatives[0].name}</span>
+                              {advice.sheet.alternatives[0].price && advice.stock !== "UNKNOWN" ? <span className="font-semibold tabular-nums" style={{ color: L.green }}> · {advice.sheet.alternatives[0].price}</span> : null}
+                            </span>
+                          )}
                         </span>
                       </button>
                     </div>
