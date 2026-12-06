@@ -1,3 +1,4 @@
+import { loadCentralAdvice } from "@/server/services/central-advice";
 import { prisma } from "@/server/db/client";
 import { getAIProvider } from "@/server/ai/registry";
 import { recordAudit } from "@/server/audit/log";
@@ -65,7 +66,7 @@ export async function adviseCounterRequest(params: { scope: TenantScope; pharmac
   }
   if (!understanding) understanding = fallbackRequestUnderstanding(request);
 
-  const [pharmacyCatalog, nationalCandidates, rules, history, stock, preferredRanges, adviceModules] = await Promise.all([
+  const [pharmacyCatalog, nationalCandidates, rules, history, stock, preferredRanges, adviceModules, centralAdvice] = await Promise.all([
     loadCatalogSnapshot(scope, { includeSiblingAvailability: true }),
     loadNationalDrugCandidates(scope),
     loadPharmacyRules(scope),
@@ -73,9 +74,11 @@ export async function adviseCounterRequest(params: { scope: TenantScope; pharmac
     loadStockState(scope),
     loadPreferredRanges(scope),
     loadAdviceModules(scope.pharmacyId),
+    // Seuls les conseils validés par Adam ou Donna (6 déc. 2026), comme pour une ordonnance.
+    loadCentralAdvice(),
   ]);
   const catalog = await enrichCatalog(scope, [...pharmacyCatalog, ...nationalCandidates]);
-  const result = runRequestPipeline({ understanding, patient, catalog, rules, history, stockConfigured: stock.configured, preferredRanges, adviceModules });
+  const result = runRequestPipeline({ understanding, patient, catalog, rules, history, stockConfigured: stock.configured, preferredRanges, adviceModules, centralAdvice });
 
   const questions = [...new Set([...understanding.questions, ...result.ruleQuestions])].slice(0, 5);
   const row = await prisma.counterRequest.create({

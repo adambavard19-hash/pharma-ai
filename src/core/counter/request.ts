@@ -25,7 +25,7 @@ import { matchesAny } from "../ai/engines/product-name";
 import { rangeRankFor, type PreferredRangeInput } from "../catalog/preferred-ranges";
 import type { ShortDate } from "../stock/expiry";
 import type { SuggestionVigilance } from "@/config/vigilances";
-import { detectAdviceOpportunities } from "../ai/engines/advice";
+import { detectAdviceOpportunities, type AdviceRule } from "../ai/engines/advice";
 import { findCandidateProducts } from "../ai/engines/matching";
 import { evaluateOpportunitySafety, evaluateProductSafety } from "../ai/engines/safety";
 import { scoreProductForOpportunity } from "../ai/engines/scoring";
@@ -268,6 +268,12 @@ export function runRequestPipeline(params: {
   preferredRanges?: PreferredRangeInput[];
   /** Les modules de conseil de l'officine : une référence admise de ces modules passe devant (core/ai/advice-modules). */
   adviceModules?: AdviceModuleChoice[];
+  /**
+   * Les conseils validés par Adam ou Donna (loadCentralAdvice) : obligatoire. Une demande sans ordonnance ne propose que ce
+   * qu'un conseil VALIDÉ propose, comme une ordonnance (Donna et Adam, 6 déc. 2026 : « tu dois aussi limiter à nos conseils »).
+   * `removed` : toutes les règles du code non validées (ou supprimées) ; `custom` : les conseils ajoutés ou modifiés validés.
+   */
+  centralAdvice: { removed: readonly string[]; custom: readonly AdviceRule[] };
 }): RequestPipelineResult {
   const notes: string[] = [];
   const blocked: string[] = [];
@@ -280,9 +286,11 @@ export function runRequestPipeline(params: {
     drugs: [{ lineIndex: 0, drugName: "ce que vous décrivez", knowledge: null, officialName: "demande spontanée au comptoir", officialSubstance: null }],
     patient: params.patient,
     needs: params.understanding.needs,
+    disabledRuleKeys: new Set(params.centralAdvice.removed),
+    extraRules: [...params.centralAdvice.custom],
   });
   if (opportunities.length === 0) {
-    notes.push("Les besoins reconnus ne correspondent à aucune règle de conseil écrite.");
+    notes.push("Les besoins reconnus ne correspondent à aucun conseil validé par PharmaBoost.");
     return { proposals: [], ruleQuestions: [], notes, blocked };
   }
   const opportunitySafety = evaluateOpportunitySafety(opportunities, params.patient, []);

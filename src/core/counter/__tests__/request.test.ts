@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fallbackRequestUnderstanding, runRequestPipeline, validateRequestUnderstanding, type RequestUnderstanding } from "../request";
 import { patient, product } from "../../ai/__tests__/fixtures";
+import { ADVICE_RULES } from "../../ai/engines/advice";
+
+/** Toutes les règles du code validées : le moteur seul. */
+const ALL_VALIDATED = { removed: [], custom: [] };
 
 const noPatient = patient({ patientId: null, ageYears: 35, isPregnant: false, isBreastfeeding: false, allergies: [], chronicConditions: [], currentTreatments: [] });
 
@@ -62,7 +66,7 @@ describe("du besoin au produit, par les mêmes règles qu'une ordonnance", () =>
   ];
 
   it("propose la référence du stock qui répond au besoin, avec la phrase de comptoir", () => {
-    const result = runRequestPipeline({ understanding, patient: noPatient, catalog, rules: [], history: {}, stockConfigured: true });
+    const result = runRequestPipeline({ understanding, patient: noPatient, catalog, rules: [], history: {}, stockConfigured: true, centralAdvice: ALL_VALIDATED });
     expect(result.proposals.map((p) => p.productId)).toEqual(["spray"]);
     const proposal = result.proposals[0]!;
     expect(proposal.shortReason).toContain("Nez bouché");
@@ -72,22 +76,29 @@ describe("du besoin au produit, par les mêmes règles qu'une ordonnance", () =>
   });
 
   it("dit pourquoi il n'y a rien : rupture, ou stock non configuré", () => {
-    const empty = runRequestPipeline({ understanding, patient: noPatient, catalog: [catalog[2]!], rules: [], history: {}, stockConfigured: true });
+    const empty = runRequestPipeline({ understanding, patient: noPatient, catalog: [catalog[2]!], rules: [], history: {}, stockConfigured: true, centralAdvice: ALL_VALIDATED });
     expect(empty.proposals).toEqual([]);
     expect(empty.notes[0]).toContain("rupture");
-    const none = runRequestPipeline({ understanding, patient: noPatient, catalog: [], rules: [], history: {}, stockConfigured: false });
+    const none = runRequestPipeline({ understanding, patient: noPatient, catalog: [], rules: [], history: {}, stockConfigured: false, centralAdvice: ALL_VALIDATED });
     expect(none.notes[0]).toContain("pas configuré");
   });
 
   it("ne propose rien sans besoin reconnu", () => {
-    const result = runRequestPipeline({ understanding: { ...understanding, needs: [] }, patient: noPatient, catalog, rules: [], history: {}, stockConfigured: true });
+    const result = runRequestPipeline({ understanding: { ...understanding, needs: [] }, patient: noPatient, catalog, rules: [], history: {}, stockConfigured: true, centralAdvice: ALL_VALIDATED });
     expect(result.proposals).toEqual([]);
+  });
+
+  it("seuls les conseils validés par Adam ou Donna : sans conseil validé, rien (6 déc. 2026)", () => {
+    const nothingValidated = { removed: ADVICE_RULES.map((rule) => rule.key), custom: [] };
+    const result = runRequestPipeline({ understanding, patient: noPatient, catalog, rules: [], history: {}, stockConfigured: true, centralAdvice: nothingValidated });
+    expect(result.proposals).toEqual([]);
+    expect(result.notes[0]).toContain("aucun conseil validé");
   });
 
   it("ne propose jamais deux fois la même référence", () => {
     const two: RequestUnderstanding = { ...understanding, needs: [...understanding.needs, { key: "SORE_THROAT", lineIndexes: [0], justification: "Gorge irritée.", confidence: 0.8 }] };
     const pastilles = product({ id: "pastilles", name: "Pastilles gorge miel-citron", category: "SOINS", matchingTags: ["gorge", "pastille", "nez", "nasal"], stockQuantity: 10 });
-    const result = runRequestPipeline({ understanding: two, patient: noPatient, catalog: [pastilles], rules: [], history: {}, stockConfigured: true });
+    const result = runRequestPipeline({ understanding: two, patient: noPatient, catalog: [pastilles], rules: [], history: {}, stockConfigured: true, centralAdvice: ALL_VALIDATED });
     expect(result.proposals.filter((p) => p.productId === "pastilles")).toHaveLength(1);
   });
 });
