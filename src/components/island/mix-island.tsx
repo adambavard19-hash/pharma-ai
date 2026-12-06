@@ -277,6 +277,25 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
     </div>
   );
 
+  if (cards && open && !routineOpen) {
+    // Le conseil ouvert PREND LA PLACE de la liste (fondateur, 6 déc. 2026 : « c'est beaucoup trop gros, on comprend rien ») : une
+    // seule bannière à l'écran, la croix ramène à la liste.
+    return (
+      <>
+        <style>{`${ROUTINE_CSS}\n${SCAN_CSS}\n${CARDS_CSS}`}</style>
+        <AdviceIsland
+          item={item}
+          width={narrow ? 248 : 256}
+          sold={sold(index)}
+          onClose={onClose}
+          onCancelSold={() => onAnswer(index, null)}
+          alternatives={alternatives.slice(0, 2).map(({ i, pos }) => ({ item: items[i], go: () => go(pos) }))}
+          help={help}
+        />
+      </>
+    );
+  }
+
   if (cards) {
     // Plus étroite sur l'écran du logiciel (fondateur, 30 oct. 2026 : « trop large, prend trop d'espace ») : même police, même
     // taille d'écriture, 310 px au lieu de 400 ; photo 48 px et marges plus fines (même jour, « toujours aussi grand »).
@@ -308,7 +327,7 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                   const advice = items[head];
                   const active = open && head === index;
                   return (
-                    <div key={head} className="crd-in" style={{ animationDelay: `${row * 90}ms` }}>
+                    <div key={head} className={`crd-in${row > 0 ? " mt-1 border-t border-[#E3EBE8] pt-1" : ""}`} style={{ animationDelay: `${row * 90}ms` }}>
                       <button
                         type="button"
                         data-ile-replie={row === 0 ? "" : undefined}
@@ -332,7 +351,6 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                             <span className="min-w-0 break-words">{advice.name}</span>
                             {sold(head) && <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={3} style={{ color: L.green }} aria-label="Vendu" />}
                           </span>
-                          {advice.sheet?.usage[0]?.text && <span data-ile-mix-prise="" className="mt-0.5 line-clamp-2 block text-[11px] leading-[14px]" style={{ color: L.muted }}>{advice.sheet.usage[0].text}</span>}
                           <span data-ile-mix-repere="" className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold">
                             {/* Le prix et la marge sous le nom (2 nov. 2026) : le nom prend toute la largeur, la bannière reste basse. Le
                                 prix seulement avec un stock fiable (jamais un chiffre douteux) ; « Marge » en toutes lettres. */}
@@ -347,19 +365,6 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                             {advice.challenge && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEFFC2] px-1.5 text-[#3F5A00]"><Star className="size-3 fill-current" aria-hidden="true" />{T.challenge}</span>}
                             {advice.shortDate && <span className="inline-flex items-center gap-1 text-[#C23A2B]"><Hourglass className="size-3" aria-hidden="true" />{advice.shortDate}</span>}
                           </span>
-                          {/* La contre-indication, en rouge, quand la fiche en a une (fondateur, 6 déc. 2026). */}
-                          {advice.sheet?.contraindications[0]?.text && (
-                            <span data-ile-mix-ci="" className="mt-1 line-clamp-2 block rounded-md px-1.5 py-0.5 text-[10.5px] leading-[13px] font-semibold" style={{ background: "#FEF3F2", color: "#B42318" }}>
-                              ⚠ {advice.sheet.contraindications[0].text}
-                            </span>
-                          )}
-                          {/* Un autre choix du stock, au même usage (fondateur, 6 déc. 2026 : « autre choix en stock, c'est bien »). */}
-                          {advice.sheet?.alternatives?.[0] && (
-                            <span data-ile-mix-autre="" className="mt-1 block text-[10.5px] leading-[13px] break-words" style={{ color: L.muted }}>
-                              Autre choix en stock : <span className="font-semibold" style={{ color: L.ink }}>{advice.sheet.alternatives[0].name}</span>
-                              {advice.sheet.alternatives[0].price && advice.stock !== "UNKNOWN" ? <span className="font-semibold tabular-nums" style={{ color: L.green }}> · {advice.sheet.alternatives[0].price}</span> : null}
-                            </span>
-                          )}
                         </span>
                       </button>
                     </div>
@@ -424,18 +429,6 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
             </div>
           </div>
         </IslandShell>
-        {/* Le conseil ouvert, dans sa deuxième bannière blanche sur l'ADN, comme la routine (fondateur, 29 oct. 2026). */}
-        {open && !routineOpen && (
-          <AdviceIsland
-            item={item}
-            width={cardsWidth}
-            sold={sold(index)}
-            onClose={onClose}
-            onCancelSold={() => onAnswer(index, null)}
-            alternatives={alternatives.slice(0, 2).map(({ i, pos }) => ({ item: items[i], go: () => go(pos) }))}
-            help={help}
-          />
-        )}
         {/* La routine s'ouvre dans sa deuxième bannière, comme la version en ligne (fondateur, 29 oct. 2026 : « j'aurais voulu garder ça »). */}
         {routine && routineOpen && <RoutineIsland routine={routine.view} width={cardsWidth} cards onClose={() => setRoutineOpen(false)} />}
       </>
@@ -796,6 +789,8 @@ function Ask({ item }: { item: IslandAdvice }) {
     <ol className="space-y-2.5" style={{ color: L.ink }}>
       {ask.map((question, q) => {
         const choices = answers.filter((answer) => answer.ask === q);
+        // Une question sans réponse écrite ne mène nulle part : on ne la montre pas (fondateur, 6 déc. 2026).
+        if (choices.length === 0) return null;
         const chosen = picked[q] !== undefined ? choices[picked[q]] : undefined;
         return (
           <li key={question} data-pitch-question="">
@@ -989,16 +984,25 @@ export function monogramOf(name: string): string {
   return (words.length > 1 ? `${words[0][0]}${words[1][0]}` : words[0].slice(0, 2)).toUpperCase();
 }
 
+/** Une contre-indication qui apprend quelque chose : « allergie à l'un des composants » vaut pour tout produit, on ne l'affiche pas. */
+export function cautionOf(sheet: IslandAdvice["sheet"]): string | null {
+  const line = (sheet?.contraindications ?? []).find((entry) => !/^(?:allergie|hypersensibilit[eé])\b.{0,40}\b(?:composants?|substances?|excipients?)\b/i.test(entry.text.trim()));
+  return line?.text ?? null;
+}
+
 /**
- * Le conseil ouvert dans sa deuxième bannière (fondateur, 29 oct. 2026 : « la page qui s'ouvre de la routine, avec le fond
- * blanc et l'ADN, fais la même chose pour les conseils ») : la photo, le nom et le prix, « À dire au patient », les questions —
- * une réponse mène à un autre produit du stock —, les autres possibilités en stock et l'aide.
+ * Le conseil ouvert (fondateur, 6 déc. 2026 : « le moins gros possible… trop d'infos, on comprend rien ») : à la place de la
+ * liste, dans cet ordre et rien d'autre — pour quel médicament, le produit, prix et stock ; comment le prendre ; la précaution
+ * qui compte ; les questions QUI MÈNENT QUELQUE PART (une réponse propose un autre produit ou une autre conduite) ; l'autre
+ * choix en stock. Une question sans réponse écrite ne s'affiche pas.
  */
 function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, help }: { item: IslandAdvice; width: number; sold: boolean; onClose?: () => void; onCancelSold: () => void; alternatives: { item: IslandAdvice; go: () => void }[]; help?: MixIslandProps["help"] }) {
-  const tell = (item.sheet?.usage ?? []).slice(0, TELL_MAX).map((line) => line.text);
-  const reason = item.sheet?.reasons[0] || item.reason;
-  const said = tell.length > 0 ? tell : reason ? [reason] : [];
+  const take = (item.sheet?.usage ?? []).slice(0, TELL_MAX).map((line) => line.text);
+  const caution = cautionOf(item.sheet);
+  const answers = (item.sheet?.answers ?? []).filter((answer) => !sendsToDoctor(answer));
+  const useful = (item.sheet?.ask ?? []).some((_, q) => answers.some((answer) => answer.ask === q));
   const others = item.sheet?.alternatives ?? [];
+  const section = "text-[9.5px] font-bold tracking-[0.12em] uppercase";
   return (
     // « crd-light » : blanc et arrondi dès la première image — sur le poste, la fenêtre montrait un rond noir le temps
     // que la fiche s'affiche (vidéo du 29 oct. 2026).
@@ -1007,63 +1011,70 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
         <div className="pointer-events-none absolute inset-0 isolate" aria-hidden="true">
           <HelixBackdrop position="contained" framing="app" lazy className="[&_canvas]:scale-[1.6]" />
         </div>
-        <div className="crd-pad relative p-2.5">
-          <div data-ile-mix-carte="" className="space-y-2.5 rounded-[18px] bg-white p-3 text-left shadow-[0_12px_32px_-18px_rgba(15,43,38,0.55)]" style={{ color: L.ink }}>
-            {/* La même présentation que la carte du conseil en ligne (fondateur, 29 oct. 2026 : « garde bien la même présentation ») :
-                la photo, « pour … », le nom et le prix en grand, puis la marge, le challenge et le stock en pastilles. */}
-            <div className="flex items-center gap-3">
+        <div className="crd-pad relative p-2">
+          <div data-ile-mix-carte="" className="space-y-2 rounded-[18px] bg-white p-2.5 text-left shadow-[0_12px_32px_-18px_rgba(15,43,38,0.55)]" style={{ color: L.ink }}>
+            <div className="flex items-start gap-2">
               {item.image ? (
-                <span className="inline-flex size-[60px] shrink-0 items-center justify-center rounded-xl bg-white p-1 ring-1 ring-[#E3EBE8]">
+                <span className="inline-flex size-[40px] shrink-0 items-center justify-center rounded-[10px] bg-white ring-1 ring-[#E3EBE8]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- photo studio locale */}
-                  <img src={item.image} alt="" width={52} height={52} className="size-full object-contain" />
+                  <img src={item.image} alt="" width={36} height={36} className="size-full object-contain p-0.5" />
                 </span>
               ) : null}
-              <div className="min-w-0 flex-1 pb-0.5">
-                {item.drug && <p className="text-[10px] font-bold tracking-[0.14em] uppercase" style={{ color: L.green }}>pour {item.drug}</p>}
-                <p className="mt-0.5 text-[17px] leading-[21px] font-bold tracking-[-0.025em] break-words">
-                  {item.sheet?.name || item.name}
-                  {item.price && item.stock !== "UNKNOWN" && <span className="ml-2 whitespace-nowrap tabular-nums" style={{ color: L.green }}>{item.price}</span>}
+              <div className="min-w-0 flex-1">
+                {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {item.drug}</p>}
+                <p className="text-[13.5px] leading-[17px] font-bold break-words">{item.name}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
+                  {item.price && item.stock !== "UNKNOWN" && <span className="text-[13px] font-bold tabular-nums" style={{ color: L.green }}>{item.price}</span>}
+                  <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(item), background: stockTint(item) }}>
+                    <span className="size-1.5 rounded-full" style={{ background: stockInk(item) }} />
+                    {stockLabel(item)}
+                  </span>
                 </p>
               </div>
               {onClose && (
-                <button type="button" onClick={onClose} aria-label="Fermer le conseil" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#0F2F2A]/8 text-[#0F2F2A] hover:bg-[#0F2F2A]/15">
-                  <X className="size-4" aria-hidden="true" />
+                <button type="button" onClick={onClose} aria-label="Revenir aux conseils" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0F2F2A]/8 text-[#0F2F2A] hover:bg-[#0F2F2A]/15">
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
-            <div className="-mt-1">
-              <Tags item={item} margin={item.margin} />
-            </div>
             {sold && (
-              <p data-ile-mix-vendu="" className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-[12.5px] font-bold" style={{ background: L.soft }}>
-                <Check className="size-4" strokeWidth={3} style={{ color: L.green }} aria-hidden="true" />
+              <p data-ile-mix-vendu="" className="flex items-center gap-2 rounded-lg px-2 py-1 text-[11.5px] font-bold" style={{ background: L.soft }}>
+                <Check className="size-3.5" strokeWidth={3} style={{ color: L.green }} aria-hidden="true" />
                 <span className="flex-1">Vendu</span>
-                <button type="button" onClick={onCancelSold} className="text-[11px] font-semibold underline-offset-2 hover:underline" style={{ color: L.muted }}>Annuler</button>
+                <button type="button" onClick={onCancelSold} className="text-[10.5px] font-semibold underline-offset-2 hover:underline" style={{ color: L.muted }}>Annuler</button>
               </p>
             )}
-            <div>
-              <p className="mb-0.5 flex items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] uppercase" style={{ color: L.green }}>
-                <MessageCircle className="size-3" aria-hidden="true" /> À dire au patient
+            {take.length > 0 && (
+              <div data-ile-mix-prise="">
+                <p className={section} style={{ color: L.green }}>Comment le prendre</p>
+                <div className="text-[12px] leading-[16px]">{take.map((line) => <p key={line}>{line}</p>)}</div>
+              </div>
+            )}
+            {caution && (
+              <p data-ile-mix-ci="" className="rounded-lg px-2 py-1 text-[11.5px] leading-[15px] font-semibold" style={{ background: "#FEF3F2", color: "#B42318" }}>
+                ⚠ {caution}
               </p>
-              <div className="text-[12.5px] leading-[18px]">{said.length > 0 ? said.map((line) => <p key={line}>{line}</p>) : <p style={{ color: L.muted }}>Voir la notice du produit.</p>}</div>
-              {item.sheet?.description && <p className="mt-1 text-[11.5px]" style={{ color: L.muted }}>Posologie : {item.sheet.description}</p>}
-            </div>
-            {(item.sheet?.ask?.length ?? 0) > 0 && <Ask key={item.name} item={item} />}
+            )}
+            {useful && (
+              <div data-ile-mix-questions="">
+                <p className={`${section} mb-1`} style={{ color: L.green }}>Demandez au patient</p>
+                <Ask key={item.name} item={item} />
+              </div>
+            )}
             {(others.length > 0 || alternatives.length > 0) && (
               <div data-ile-mix-alternative="">
-                <p className="text-[10px] font-bold tracking-[0.14em] uppercase" style={{ color: L.muted }}>Autre alternative en stock</p>
+                <p className={section} style={{ color: L.muted }}>Autre choix en stock</p>
                 <div className="mt-1 space-y-1">
                   {others.map((other) => (
-                    <div key={other.name} className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5" style={{ borderColor: "#E3EBE8" }}>
-                      <span className="min-w-0 flex-1 break-words text-[12.5px] font-semibold">{other.name}</span>
-                      {other.price && <span className="shrink-0 text-[12.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
-                      {other.margin && <span className="shrink-0 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums" style={{ borderColor: "#BDE5CF", background: "#EAF8F0", color: "#0E7A4E" }}>MARGE {other.margin}</span>}
+                    <div key={other.name} className="flex items-center gap-2 rounded-lg border px-2 py-1" style={{ borderColor: "#E3EBE8" }}>
+                      <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">{other.name}</span>
+                      {other.price && item.stock !== "UNKNOWN" && <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
                     </div>
                   ))}
                   {alternatives.map(({ item: other, go }) => (
-                    <button key={other.name} type="button" onClick={go} className="flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
-                      <span className="min-w-0 flex-1 break-words text-[12.5px] font-semibold">{other.name}</span>
-                      {other.price && other.stock !== "UNKNOWN" && <span className="shrink-0 text-[12.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
+                    <button key={other.name} type="button" onClick={go} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
+                      <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">{other.name}</span>
+                      {other.price && other.stock !== "UNKNOWN" && <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}
                       <ChevronRight className="size-3.5 shrink-0" style={{ color: L.muted }} aria-hidden="true" />
                     </button>
                   ))}
@@ -1072,7 +1083,7 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
             )}
             {/* L'Aide en une seule ligne, toujours là au bas de la fiche (fondateur, 29 oct. 2026, proposition D). */}
             {help && (
-              <div className="border-t border-[#E3EBE8] pt-2.5">
+              <div className="border-t border-[#E3EBE8] pt-2">
                 <Help item={item} help={help} light />
               </div>
             )}
