@@ -10,10 +10,21 @@ import { IslandShell } from "./island-shell";
  * La fiche VIDAL d'un produit, dans la bannière (fondateur, 6 déc. 2026 : « toujours pouvoir cliquer sur le produit et avoir
  * accès à sa fiche complète : indications, contre-indications, ce que c'est, comment le prendre — grâce à VIDAL »).
  *
- * `FicheSource` dit où lire la fiche (l'adresse d'un nom de produit) ; absente, les produits ne sont pas cliquables (jamais un
- * bouton qui ne mène à rien). `FicheOpener` est fourni par la bannière : un clic sur un produit ouvre sa fiche à la place.
+ * `FicheSource` sait lire la fiche d'un nom de produit (au poste : par l'agent ; dans l'aperçu : par le serveur de développement) ;
+ * absente, les produits ne sont pas cliquables (jamais un bouton qui ne mène à rien). `FicheOpener` est fourni par la bannière :
+ * un clic sur un produit ouvre sa fiche à la place.
  */
-export const FicheSource = createContext<((name: string) => string) | null>(null);
+export type FicheResult = { ok: boolean; fiche?: BannerFiche & { otherDose?: boolean }; error?: string };
+export type FicheLoader = (name: string) => Promise<FicheResult>;
+export const FicheSource = createContext<FicheLoader | null>(null);
+
+/** Une source de fiche qui lit une adresse (l'aperçu). */
+export function ficheFromUrl(urlOf: (name: string) => string): FicheLoader {
+  return (name) =>
+    fetch(urlOf(name), { cache: "force-cache" })
+      .then((response) => response.json() as Promise<FicheResult>)
+      .catch(() => ({ ok: false, error: "VIDAL ne répond pas." }));
+}
 export const FicheOpener = createContext<((name: string) => void) | null>(null);
 
 /** Un produit cliquable vers sa fiche VIDAL ; sans source de fiche, le texte seul. */
@@ -36,7 +47,7 @@ export function FicheLink({ name, children, className }: { name: string; childre
   );
 }
 
-type Loaded = { state: "loading" } | { state: "ok"; fiche: BannerFiche } | { state: "error"; error: string };
+type Loaded = { state: "loading" } | { state: "ok"; fiche: BannerFiche & { otherDose?: boolean } } | { state: "error"; error: string };
 
 const INK = "#0F2B26";
 const GREEN = "#0E8A7B";
@@ -47,14 +58,13 @@ export function FicheIsland({ name, width, onBack }: { name: string; width: numb
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   useEffect(() => {
     if (!source) return;
-    const controller = new AbortController();
-    fetch(source(name), { signal: controller.signal, cache: "force-cache" })
-      .then((response) => response.json() as Promise<{ ok: boolean; fiche?: BannerFiche; error?: string }>)
-      .then((data) => setLoaded(data.ok && data.fiche ? { state: "ok", fiche: data.fiche } : { state: "error", error: data.error ?? "Fiche indisponible." }))
-      .catch((error: unknown) => {
-        if ((error as { name?: string })?.name !== "AbortError") setLoaded({ state: "error", error: "VIDAL ne répond pas." });
-      });
-    return () => controller.abort();
+    let live = true;
+    void source(name).then((data) => {
+      if (live) setLoaded(data.ok && data.fiche ? { state: "ok", fiche: data.fiche } : { state: "error", error: data.error ?? "Fiche indisponible." });
+    });
+    return () => {
+      live = false;
+    };
   }, [name, source]);
   const fiche = loaded.state === "ok" ? loaded.fiche : null;
   // L'essentiel, résumé et mis en forme (fondateur, 6 déc. 2026 : « trop d'infos, une ligne blanche tout le long ; résume, mets du

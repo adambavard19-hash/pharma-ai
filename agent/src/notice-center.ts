@@ -125,6 +125,8 @@ export type HostAction =
   /** « Aide » : la question du pharmacien sur le conseil affiché, et ce conseil (nom, raison, posologie…). */
   | { kind: "help"; saleId: string; question: string; advice: Record<string, unknown> }
   | { kind: "bilan_qr"; saleId: string }
+  /** Clic sur un nom de produit de l'île (« FICHE <vente> <nom en base64> ») : sa fiche VIDAL, lue au serveur (seul le nom part). */
+  | { kind: "fiche"; saleId: string; name: string }
   /** Clic sur la carte d'un conseil de l'île (« OUVRIR <adresse> ») : la page de la vente, dans le navigateur du PC — adresse revérifiée par l'agent (sale-link.ts). */
   | { kind: "open_sale"; url: string };
 
@@ -506,6 +508,11 @@ export class NoticeCenter {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "help", id: saleId, question, answer, ...(error ? { error } : {}) });
   }
 
+  /** La fiche VIDAL d'un produit cliqué : seulement l'île sait la montrer. */
+  fiche(saleId: string, name: string, fiche: unknown, error = ""): void {
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "fiche", id: saleId, name, ...(fiche ? { fiche } : {}), ...(error ? { error } : {}) });
+  }
+
   /** Le bilan par QR code : seulement l'île sait le montrer. */
   bilan(saleId: string, url: string, error = ""): void {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "bilan", id: saleId, url, ...(error ? { error } : {}) });
@@ -759,6 +766,9 @@ export class NoticeCenter {
       } catch {
         this.options.log("Avis : question d'aide illisible.");
       }
+    } else if (word === "FICHE" && argument && argument.length <= 400) {
+      const name = Buffer.from(argument, "base64").toString("utf8").replace(/\s+/g, " ").trim();
+      if (name.length >= 2 && name.length <= 160) act({ kind: "fiche", saleId, name });
     } else if (word === "VOIR") act({ kind: "view", saleId });
     else if (word === "FERMEE") this.held.delete(saleId);
     else if (word === "ERREUR") this.options.log(`Avis : ${line}`);

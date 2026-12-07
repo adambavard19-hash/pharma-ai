@@ -6040,6 +6040,10 @@ var NoticeCenter = class {
   help(saleId, question, answer, error = "") {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "help", id: saleId, question, answer, ...error ? { error } : {} });
   }
+  /** La fiche VIDAL d'un produit cliqué : seulement l'île sait la montrer. */
+  fiche(saleId, name, fiche, error = "") {
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "fiche", id: saleId, name, ...fiche ? { fiche } : {}, ...error ? { error } : {} });
+  }
   /** Le bilan par QR code : seulement l'île sait le montrer. */
   bilan(saleId, url, error = "") {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "bilan", id: saleId, url, ...error ? { error } : {} });
@@ -6274,6 +6278,9 @@ var NoticeCenter = class {
       } catch {
         this.options.log("Avis : question d'aide illisible.");
       }
+    } else if (word === "FICHE" && argument && argument.length <= 400) {
+      const name = Buffer.from(argument, "base64").toString("utf8").replace(/\s+/g, " ").trim();
+      if (name.length >= 2 && name.length <= 160) act({ kind: "fiche", saleId, name });
     } else if (word === "VOIR") act({ kind: "view", saleId });
     else if (word === "FERMEE") this.held.delete(saleId);
     else if (word === "ERREUR") this.options.log(`Avis : ${line}`);
@@ -6973,7 +6980,7 @@ function shouldGreet(state) {
 var import_node_fs12 = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path11 = require("node:path");
-var VERSION = "0.10.34";
+var VERSION = "0.10.35";
 var CONFIG_PATH = process.env.PHARMABOOST_CONNECT_CONFIG ?? (0, import_node_path11.join)(process.cwd(), "pharmaboost-connect.json");
 var LOG_PATH = (0, import_node_path11.join)((0, import_node_path11.dirname)(CONFIG_PATH), "pharmaboost-connect.log");
 var LOG_MAX_BYTES = 2 * 1024 * 1024;
@@ -7311,6 +7318,17 @@ async function handleAction(action) {
     }
     return;
   }
+  if (config && action.kind === "fiche") {
+    try {
+      const result = await postJson(config, "/api/agent/fiche", { nom: action.name });
+      if (result.body?.ok && result.body.fiche) notices.fiche(action.saleId, action.name, result.body.fiche);
+      else notices.fiche(action.saleId, action.name, null, result.body?.error ?? "Fiche VIDAL indisponible.");
+    } catch (error) {
+      notices.fiche(action.saleId, action.name, null, "Fiche VIDAL indisponible (r\xE9seau).");
+      log(`Fiche VIDAL impossible : ${error instanceof Error ? error.message : String(error)}.`);
+    }
+    return;
+  }
   if (config && action.kind === "bilan_qr") {
     try {
       const result = await postJson(config, "/api/agent/conseil/bilan-qr", { prescription: action.saleId });
@@ -7322,7 +7340,7 @@ async function handleAction(action) {
     }
     return;
   }
-  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr") return;
+  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr" || action.kind === "fiche") return;
   if (watched) watched.lastChange = Date.now();
   try {
     if (action.kind === "sold" || action.kind === "not_sold" || action.kind === "undo") {

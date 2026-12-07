@@ -1,7 +1,7 @@
 "use client";
 
 import { readOverstockLabel } from "@/core/overstock/campaign";
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { BANNER } from "../../../../../agent/src/banner-design";
 import type { HostEntry } from "../../../../../agent/src/notice-center";
@@ -10,6 +10,7 @@ import { STAGE_WIDTH } from "@/core/island/banner-flow";
 import { IslandShell, ISLAND_CSS } from "@/components/island/island-shell";
 import { IslandQuestions } from "@/components/island/island-questions";
 import { MixIsland, type HelpExchange, type ReduceStyle } from "@/components/island/mix-island";
+import { FicheSource, ficheFromUrl, type FicheLoader, type FicheResult } from "@/components/island/vidal-fiche";
 import { Robot } from "@/components/robot";
 import {
   adviceLink,
@@ -21,6 +22,7 @@ import {
   removeBoxWord,
   askWord,
   helpWord,
+  ficheWord,
   type HelpAdvice,
   servedWord,
   shouldAskServed,
@@ -231,19 +233,47 @@ export function PosteIsland() {
       return { sale, log };
     });
   }, []);
+  // Les fiches VIDAL demandées à l'agent (mot FICHE), en attente de sa réponse (commande « fiche »), par nom de produit.
+  const fichesWaiting = useRef(new Map<string, ((result: FicheResult) => void)[]>());
+  const receiveFiche = useCallback((name: string, result: FicheResult) => {
+    const waiting = fichesWaiting.current.get(name) ?? [];
+    fichesWaiting.current.delete(name);
+    for (const resolve of waiting) resolve(result);
+  }, []);
   const { send } = useBridge(
     useCallback(
       (command: HostCommand) => {
-        if (command.op === "help") receiveHelp(command.id, command.question, command.answer, command.error);
+        if (command.op === "fiche") receiveFiche(command.name, command.fiche ? { ok: true, fiche: command.fiche } : { ok: false, error: command.error ?? "Fiche indisponible." });
+        else if (command.op === "help") receiveHelp(command.id, command.question, command.answer, command.error);
         else if (command.op === "bilan") setBilanQr((current) => (current && current.sale === command.id ? { sale: command.id, loading: false, url: command.url, error: command.error } : current));
         else dispatch({ type: "host", command, now: Date.now() });
       },
-      [receiveHelp],
+      [receiveHelp, receiveFiche],
     ),
   );
   // Une demande du comptoir (`demande-…`) n'est pas une vente : aucun Vendu, e-mail ni « Terminer » ne part vers l'agent pour elle.
   const word = useCallback((text: string | null) => { if (text && !/^(?!AIDE )\S+ demande-/.test(text)) send({ type: "word", word: text }); }, [send]);
   const { island, entry } = view;
+  // La fiche VIDAL d'un produit cliqué (fondateur, 7 déc. 2026) : demandée à l'agent, qui la lit au serveur avec sa clé.
+  // Vente d'exemple (`?essai`) : lue par le serveur de développement. Sans réponse en 20 s, la bannière le dit.
+  const saleId = entry?.id ?? null;
+  const ficheLoader = useMemo<FicheLoader>(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("essai")) return ficheFromUrl((name) => `/api/poste/fiche-vidal-essai?q=${encodeURIComponent(name)}`);
+    return (raw) =>
+      new Promise<FicheResult>((resolve) => {
+        const name = raw.replace(/\s+/g, " ").trim().slice(0, 160);
+        const text = saleId ? ficheWord(saleId, name) : null;
+        if (!text) return resolve({ ok: false, error: "Fiche indisponible." });
+        const timer = setTimeout(() => receiveFiche(name, { ok: false, error: "VIDAL ne répond pas pour l'instant." }), 20_000);
+        const list = fichesWaiting.current.get(name) ?? [];
+        list.push((result) => {
+          clearTimeout(timer);
+          resolve(result);
+        });
+        fichesWaiting.current.set(name, list);
+        send({ type: "word", word: text });
+      });
+  }, [receiveFiche, send, saleId]);
 
   // « Qui a servi ce patient ? » (fondateur, 19 oct. 2026) : à la fin d'une vente avec au moins un conseil vendu, l'île demande
   // qui a servi — la personne du comptoir est choisie d'avance et gardée sans geste ; un collègue d'un clic. Personne ne change
@@ -760,6 +790,7 @@ export function PosteIsland() {
             </div>
           </IslandShell>
         ) : mixOn && entry ? (
+          <FicheSource.Provider value={ficheLoader}>
           <MixIsland
             key={entry.id}
             items={items}
@@ -792,6 +823,7 @@ export function PosteIsland() {
               },
             }}
           />
+          </FicheSource.Provider>
         ) : folded && entry && (view.side === "gauche" || view.side === "droite") ? (
           <IslandShell width={SIDE_FOLDED_WIDTH} tone="accent" contentKey="replie-cote" label="Conseils de la vente (cliquez pour les voir)">
             {/* Debout contre le bord de l'écran : tout est empilé, rien n'est coupé. */}

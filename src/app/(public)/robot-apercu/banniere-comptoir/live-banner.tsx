@@ -6,10 +6,10 @@ import type { IslandOutcome } from "@/core/island/banner-flow";
 import { MixIsland } from "@/components/island/mix-island";
 import { ISLAND_CSS } from "@/components/island/island-shell";
 import { AURORE_CSS } from "@/components/island/island-aurore";
-import { FicheSource } from "@/components/island/vidal-fiche";
+import { FicheSource, ficheFromUrl } from "@/components/island/vidal-fiche";
 import type { CounterSheet } from "../../../../../agent/src/counter-sheet";
 
-const ficheUrl = (name: string) => `/api/poste/fiche-vidal-essai?q=${encodeURIComponent(name)}`;
+const ficheLoader = ficheFromUrl((name) => `/api/poste/fiche-vidal-essai?q=${encodeURIComponent(name)}`);
 
 /**
  * La vente d'exemple complète (fondateur, 6 déc. 2026 : « la bannière complète, finie, avec toutes les améliorations ») : une
@@ -103,7 +103,7 @@ export function CompleteBanner() {
   const soldFirst = outcomes[0] === "SOLD";
   return (
     <div className="flex flex-wrap items-start gap-8">
-      <FicheSource.Provider value={ficheUrl}>
+      <FicheSource.Provider value={ficheLoader}>
         <div data-ile-style="aurore" className="relative" key={key}>
           <style>{`${ISLAND_CSS}\n${AURORE_CSS}`}</style>
           <MixIsland

@@ -1,3 +1,4 @@
+import type { BannerFiche } from "@/core/vidal/fiche";
 import type { HostDone, HostEntry, HostItem } from "../../../agent/src/notice-center";
 import { BANNER } from "../../../agent/src/banner-design";
 import { saleAdvicePath } from "../../../agent/src/sale-link";
@@ -34,6 +35,8 @@ export type HostCommand =
   | { op: "help"; id: string; question: string; answer: string; error?: string }
   /** Le bilan par QR code (agent 0.10.33 et suivants, fondateur 5 nov. 2026) : le lien à montrer au patient, ou pourquoi il manque. */
   | { op: "bilan"; id: string; url: string; error?: string }
+  /** La fiche VIDAL d'un produit cliqué sur la bannière (agent 0.10.35 et suivants, fondateur 7 déc. 2026), ou pourquoi elle manque. */
+  | { op: "fiche"; id: string; name: string; fiche?: BannerFiche; error?: string }
   | { op: "quit" };
 
 /** Les quatre places possibles : en haut (par défaut), en bas, ou debout contre le bord gauche ou droit de l'écran. */
@@ -255,6 +258,7 @@ function onHost(view: PosteView, command: HostCommand, now: number): PosteView {
       return { ...view, done: command.info, emailPending: false, greeting: null, island: { ...view.island, stage: "done" } };
     case "help":
     case "bilan":
+    case "fiche":
       // Les réponses de l'Aide et le lien du bilan vivent dans la page (poste-island), pas dans l'état de la vente.
       return view;
     case "remove":
@@ -352,6 +356,25 @@ export function helpWord(saleId: string, question: string, advice: HelpAdvice): 
   return `AIDE ${saleId} ${btoa(binary)}`;
 }
 
+/** La forme d'une fiche VIDAL reçue de l'agent : les champs que la bannière lit, du bon type, sinon rien. */
+function isFiche(value: unknown): value is BannerFiche {
+  if (!value || typeof value !== "object") return false;
+  const fiche = value as Record<string, unknown>;
+  const list = (key: string) => Array.isArray(fiche[key]) && (fiche[key] as unknown[]).every((item) => typeof item === "string");
+  const text = (key: string) => fiche[key] === null || typeof fiche[key] === "string";
+  return typeof fiche.name === "string" && typeof fiche.kindLabel === "string" && list("indications") && list("contraindications") && list("sideEffects") && ["laboratory", "what", "composition", "howTo", "precautions", "pregnancy", "baseDate"].every(text);
+}
+
+/** « FICHE <vente> <nom en base64> » : la fiche VIDAL de ce produit (agent 0.10.35 et suivants). */
+export function ficheWord(saleId: string, name: string): string | null {
+  const text = name.replace(/\s+/g, " ").trim().slice(0, 160);
+  if (!ID.test(saleId) || text.length < 2) return null;
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return `FICHE ${saleId} ${btoa(binary)}`;
+}
+
 export function removeBoxWord(saleId: string, lineId: string): string | null {
   return ID.test(saleId) && ID.test(lineId) ? `RETIRER ${saleId} ${lineId}` : null;
 }
@@ -443,6 +466,13 @@ export function parseCommand(raw: unknown): HostCommand | null {
       const url = typeof command.url === "string" && command.url.length <= 400 && /^https?:\/\/[^\s]+\/bilan\/[\w-]+#[\w-]+$/.test(command.url) ? command.url : "";
       const error = typeof command.error === "string" ? command.error.replace(/\s+/g, " ").trim().slice(0, 200) : "";
       return url || error ? { op: "bilan", id: command.id, url, ...(error ? { error } : {}) } : null;
+    }
+    case "fiche": {
+      if (typeof command.id !== "string" || !ID.test(command.id) || typeof command.name !== "string" || !command.name.trim()) return null;
+      const name = command.name.replace(/\s+/g, " ").trim().slice(0, 160);
+      const error = typeof command.error === "string" ? command.error.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+      const fiche = isFiche(command.fiche) ? command.fiche : undefined;
+      return fiche || error ? { op: "fiche", id: command.id, name, ...(fiche ? { fiche } : {}), ...(error ? { error } : {}) } : null;
     }
     case "done":
       return isDone(command.info) ? { op: "done", info: command.info } : null;
