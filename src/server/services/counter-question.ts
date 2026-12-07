@@ -18,6 +18,7 @@ import { ficheOf, type BannerFiche } from "@/core/vidal/fiche";
  */
 
 export const QUESTION_MAX = 300;
+const FAST_MODEL = "claude-haiku-5-5";
 
 export type CounterQuestionResult =
   | { ok: true; kind: "vidal"; answer: string; sources: string[] }
@@ -63,10 +64,12 @@ export async function answerCounterQuestion(params: { question: string; pharmacy
   const ai = getAIProvider({ demo: Boolean(params.pharmacyIsDemo) });
   const apiKey = getEnv().ANTHROPIC_API_KEY;
   if (!vidalConfigured() || ai.info.capability !== "LIVE" || !ai.info.id.startsWith("anthropic:") || !apiKey) return { ok: false, error: "La réponse VIDAL n'est pas disponible pour le moment." };
-  const model = ai.info.id.slice("anthropic:".length);
-  const client = new Anthropic({ apiKey, timeout: 25_000, maxRetries: 1 });
+  // Un modèle rapide (fondateur, 7 déc. 2026 : « beaucoup trop lent, le pharmacien n'a pas le temps d'attendre ») : il ne fait
+  // que relever des noms puis reformuler des extraits VIDAL, pas besoin du plus lourd.
+  const model = FAST_MODEL;
+  const client = new Anthropic({ apiKey, timeout: 15_000, maxRetries: 1 });
   try {
-    const extracted = textOf(await client.messages.create({ model, max_tokens: 200, system: EXTRACT, messages: [{ role: "user", content: question }] }));
+    const extracted = textOf(await client.messages.create({ model, max_tokens: 200, thinking: { type: "disabled" }, system: EXTRACT, messages: [{ role: "user", content: question }] }));
     const json = extracted.match(/\{[\s\S]*\}/)?.[0];
     const names = (json ? ((JSON.parse(json) as { produits?: unknown }).produits ?? []) : []) as unknown[];
     const wanted = names.filter((name): name is string => typeof name === "string" && name.trim().length >= 2).map((name) => name.trim().slice(0, 80)).slice(0, 3);
@@ -93,7 +96,7 @@ export async function answerCounterQuestion(params: { question: string; pharmacy
       ...found.map((entry) => excerpt(entry.fiche)),
       found.length > 1 ? `### Alertes VIDAL pour ces produits pris ensemble\n${alerts.length ? alerts.map((alert) => `- ${alert.level ?? alert.type} : ${alert.title}. ${alert.text.replace(/\s+/g, " ").slice(0, 500)}`).join("\n") : "Aucune alerte VIDAL (aucune interaction signalée)."}` : null,
     ].filter(Boolean).join("\n\n");
-    const answer = textOf(await client.messages.create({ model, max_tokens: 700, system: ANSWER, messages: [{ role: "user", content: `Extraits VIDAL :\n\n${context}\n\nQuestion du pharmacien : ${question}` }] })).replace(/\s+/g, " ").replace(/^(.{0,1200}[.!?])[\s\S]*$/, "$1");
+    const answer = textOf(await client.messages.create({ model, max_tokens: 700, thinking: { type: "disabled" }, system: ANSWER, messages: [{ role: "user", content: `Extraits VIDAL :\n\n${context}\n\nQuestion du pharmacien : ${question}` }] })).replace(/\s+/g, " ").replace(/^(.{0,1200}[.!?])[\s\S]*$/, "$1");
     if (!answer) return { ok: false, error: "Pas de réponse." };
     return { ok: true, kind: "vidal", answer, sources: found.map((entry) => entry.fiche.name) };
   } catch (error) {

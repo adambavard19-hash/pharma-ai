@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Inbox, Mail, RotateCcw, ScanLine, X } from "lucide-react";
 import { simulateDeliveryStepAction } from "@/server/actions/demo";
-import { demoCounterFinishAction, demoCounterNoticeAction, demoCounterSellAction, demoCounterWordAction, type DemoBilan } from "@/server/actions/demo-counter";
+import { demoCounterAskAction, demoCounterFicheAction, demoCounterFinishAction, demoCounterNoticeAction, demoCounterSellAction, demoCounterVidalAction, demoCounterWordAction, type DemoBilan } from "@/server/actions/demo-counter";
 import { ISLAND_WINDOW } from "../../../../../agent/src/notice-host-ile";
 import { greetingText } from "../../../../../agent/src/greeting-text";
 import type { HostCommand, RegionRect } from "@/core/poste/island-bridge";
@@ -111,6 +111,31 @@ export function CounterDemo({ scenarios, initial, pharmacyName, firstName }: { s
       if (out.type === "region" && out.rects) setRects(out.rects);
       if (out.type !== "word" || !out.word) return;
       const [word, id = "", argument = ""] = out.word.split(" ");
+      const unbase = (value: string) => new TextDecoder().decode(Uint8Array.from(atob(value), (char) => char.charCodeAt(0)));
+      // La question au repos (fondateur, 7 déc. 2026) : la réponse VIDAL, et en même temps les conseils en stock, qui ouvrent une
+      // vraie vente — le conseil bipé ensuite y passe « Vendu », puis « Qui a servi ? », l'e-mail et le bilan, comme une ordonnance.
+      if (word === "QUESTION" && id) {
+        const question = unbase(id);
+        void demoCounterVidalAction({ question }).then((result) => post(result.ok ? { op: "vidal", question, kind: result.data.kind, ...(result.data.answer ? { answer: result.data.answer } : {}), ...(result.data.sources ? { sources: result.data.sources } : {}) } : { op: "vidal", question, kind: "vidal", error: result.error }));
+        return;
+      }
+      if (word === "DEMANDE" && id) {
+        void demoCounterAskAction({ text: unbase(id) }).then((result) => {
+          if (!result.ok) return setError(result.error);
+          if (result.data.sale) {
+            saleRef.current = result.data.entry.id;
+            setSaleId(result.data.entry.id);
+            setClosed(false);
+          }
+          show(result.data.entry);
+        });
+        return;
+      }
+      if (word === "FICHE" && id && argument) {
+        const name = unbase(argument);
+        void demoCounterFicheAction({ name }).then((result) => post(result.ok ? { op: "fiche", id, name, fiche: result.fiche } : { op: "fiche", id, name, error: result.error }));
+        return;
+      }
       if (!id || id !== saleRef.current) return;
       if (word === "TERMINER") {
         void finish(id);
@@ -124,7 +149,7 @@ export function CounterDemo({ scenarios, initial, pharmacyName, firstName }: { s
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [finish, show]);
+  }, [finish, show, post]);
 
   // L'île démarre comme au poste : le nom du comptoir, puis le bonjour du robot.
   useEffect(() => {
@@ -263,7 +288,7 @@ export function CounterDemo({ scenarios, initial, pharmacyName, firstName }: { s
           <button
             type="button"
             data-demo-fin=""
-            onClick={() => saleId && !closed && void finish(saleId)}
+            onClick={() => saleId && !closed && post({ op: "validated", id: saleId })}
             disabled={!saleId || closed || busy}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-md border-2 border-[#1F7A4D] bg-[#2E9B5F] text-[15px] font-bold tracking-wide text-white shadow-sm transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:border-[#B9C6D2] disabled:bg-[#DCE4EA] disabled:text-[#8797A5]"
           >

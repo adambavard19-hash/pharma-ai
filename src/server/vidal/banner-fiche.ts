@@ -51,8 +51,10 @@ export async function findByName(query: string) {
   // Le libellé avec son dosage d'abord (« AMOXICILLINE BIOGARAN 1 g »), puis raccourci.
   const doseText = doses.map((dose) => `${dose.value} ${dose.unit}`).join(" ");
   const attempts = [...(doseText ? [`${words.slice(0, 3).join(" ")} ${doseText}`] : []), ...Array.from({ length: Math.max(0, Math.min(words.length, 6) - Math.min(2, words.length) + 1) }, (_, i) => words.slice(0, Math.min(words.length, 6) - i).join(" "))];
-  for (const attempt of attempts) {
-    const hits = await findVidalProducts(attempt, 10);
+  // Toutes les recherches partent en même temps (fondateur, 7 déc. 2026 : trop lent) ; on garde la première qui convient, dans l'ordre.
+  const unique = [...new Set(attempts)].slice(0, 5);
+  const results = await Promise.all(unique.map((attempt) => findVidalProducts(attempt, 10).catch(() => [])));
+  for (const hits of results) {
     // Une association (« AMOXICILLINE/ACIDE CLAVULANIQUE ») n'est jamais prise pour le produit seul.
     const combined = (name: string) => /[/+]/.test(name) && !/[/+]/.test(query);
     const fitting = hits.filter((candidate) => fold(candidate.name).includes(brand) && !otherPublic(candidate.name) && !combined(candidate.name));
@@ -60,6 +62,11 @@ export async function findByName(query: string) {
     const exact = fitting.find((candidate) => doses.length > 0 && doses.every((dose) => new RegExp(`\\b${dose.value}\\s?${dose.unit}\\b`).test(fold(candidate.name))));
     if (exact) return { hit: exact, otherDose: false };
     // Pas le même dosage dans VIDAL : la fiche de la même spécialité, et la bannière le DIT (jamais un dosage faux en silence).
+    if (fitting[0] && doses.length === 0) return { hit: fitting[0], otherDose: false };
+  }
+  // Aucun bon dosage nulle part : la même spécialité, signalée.
+  for (const hits of results) {
+    const fitting = hits.filter((candidate) => fold(candidate.name).includes(brand) && !otherPublic(candidate.name) && !(/[/+]/.test(candidate.name) && !/[/+]/.test(query)));
     if (fitting[0]) return { hit: fitting[0], otherDose: doses.length > 0 };
   }
   return { hit: undefined, otherDose: false };

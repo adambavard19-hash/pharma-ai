@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpenCheck, Loader2, MessageCircleQuestion, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Loader2, MessageCircleQuestion, X } from "lucide-react";
 import { HelixBackdrop } from "@/components/app/helix/helix-backdrop";
 import { IslandShell } from "./island-shell";
 import { Emph, FicheIsland, FicheLink, FicheOpener } from "./vidal-fiche";
@@ -16,7 +16,7 @@ const MUTED = "#5B6B66";
  * La réponse VIDAL à la question libre du pharmacien, bannière au repos (fondateur, 7 déc. 2026 : « il clique sur la bannière, il
  * tape la question, et il a la réponse grâce à VIDAL »). Courte, la réponse d'abord, puis les fiches VIDAL lues (cliquables).
  */
-export function VidalAnswerIsland({ state, width, onClose, onAgain }: { state: VidalAnswerState; width: number; onClose: () => void; onAgain: () => void }) {
+export function VidalAnswerIsland({ state, width, onClose, onAgain, advice, onShowAdvice }: { state: VidalAnswerState; width: number; onClose: () => void; onAgain: () => void; /** Les conseils en stock trouvés pour la même question (la vente ouverte). */ advice?: string[] | null; onShowAdvice?: () => void }) {
   const [fiche, setFiche] = useState<string | null>(null);
   if (fiche) return <FicheIsland name={fiche} width={width} onBack={() => setFiche(null)} />;
   return (
@@ -61,6 +61,15 @@ export function VidalAnswerIsland({ state, width, onClose, onAgain }: { state: V
                   ))}
                 </div>
               </FicheOpener.Provider>
+            )}
+            {advice && advice.length > 0 && onShowAdvice && (
+              <button type="button" data-ile-vidal-conseils="" onClick={onShowAdvice} className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-white" style={{ background: GREEN }}>
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-bold">{advice.length > 1 ? `${advice.length} conseils associés en stock` : "1 conseil associé en stock"}</span>
+                  <span className="block truncate text-[11px] opacity-85">{advice.join(" · ")}</span>
+                </span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </button>
             )}
             <div className="mt-2.5 flex items-center justify-between border-t border-[#E3EBE8] pt-2">
               <span className="text-[10px]" style={{ color: MUTED }}>Source : VIDAL. Le pharmacien reste juge.</span>

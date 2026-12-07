@@ -161,3 +161,40 @@ export async function demoCounterFinishAction(payload: { prescriptionId: string 
   }
   return ok({ done: shown, bilan });
 }
+
+/**
+ * La question libre, bannière au repos (fondateur, 7 déc. 2026) : la réponse VIDAL, comme au poste (/api/agent/question). Seule la
+ * question écrite part à VIDAL et au modèle, rien de l'officine.
+ */
+export async function demoCounterVidalAction(payload: { question: string }): Promise<ActionResult<{ kind: "vidal" | "conseils"; answer?: string; sources?: string[] }>> {
+  const agent = await demoAgent();
+  if (!agent) return fail(NOT_DEMO);
+  const { answerCounterQuestion: answerVidal } = await import("@/server/services/counter-question");
+  const result = await answerVidal({ question: typeof payload.question === "string" ? payload.question : "" });
+  if (!result.ok) return fail(result.error);
+  return ok(result.kind === "vidal" ? { kind: "vidal" as const, answer: result.answer, sources: result.sources } : { kind: "conseils" as const });
+}
+
+/** « Une question ? » au repos : les conseils en stock, et la VRAIE vente qu'ils ouvrent sur le comptoir de démonstration. */
+export async function demoCounterAskAction(payload: { text: string }): Promise<ActionResult<{ entry: HostEntry; sale: boolean }>> {
+  const agent = await demoAgent();
+  if (!agent) return fail(NOT_DEMO);
+  const text = typeof payload.text === "string" ? payload.text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  if (text.length < 2) return fail("Demande vide.");
+  const post = await prisma.counterPost.findFirst({ where: { pharmacyId: agent.scope.pharmacyId, hostname: DEMO_POST.hostname, revokedAt: null }, select: { id: true, hostname: true, assignedUserId: true } });
+  const { askAtCounter } = await import("@/server/services/counter-ask");
+  const asked = await askAtCounter({ scope: agent.scope, pharmacyIsDemo: true, text, ...(post ? { post: { id: post.id, label: DEMO_POST.label, ownerId: post.assignedUserId } } : {}) });
+  if (asked.sale) {
+    const read = await entryOf(agent, asked.id);
+    if (read) return ok({ entry: read.entry, sale: true });
+  }
+  return ok({ entry: buildHostEntry({ prescriptionId: asked.id, serverUrl: getEnv().APP_URL, body: asked.body }), sale: false });
+}
+
+/** La fiche VIDAL d'un produit cliqué sur l'île, comme au poste (/api/agent/fiche). */
+export async function demoCounterFicheAction(payload: { name: string }) {
+  const agent = await demoAgent();
+  if (!agent) return { ok: false as const, error: NOT_DEMO };
+  const { loadBannerFiche } = await import("@/server/vidal/banner-fiche");
+  return loadBannerFiche(typeof payload.name === "string" ? payload.name : "");
+}

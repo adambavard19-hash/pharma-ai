@@ -249,6 +249,8 @@ export function PosteIsland() {
   const { send } = useBridge(
     useCallback(
       (command: HostCommand) => {
+        // Une boîte bipée pendant la réponse VIDAL : la vente passe devant (le conseil bipé y est Vendu).
+        if (command.op === "scan") setVidalQ(null);
         if (command.op === "vidal") {
           const resolve = questionsWaiting.current.get(command.question);
           questionsWaiting.current.delete(command.question);
@@ -624,6 +626,13 @@ export function PosteIsland() {
   // Plus de message « Bonjour… » au démarrage (fondateur, 29 oct. 2026) : le poste reste sur sa capsule au repos.
   const greeting = SHOW_GREETING && island.stage === "idle" && !entry ? view.greeting : null;
   const items = entry ? toAdvice(entry) : [];
+  // Plus jamais l'ancienne capsule noire « Rien à ajouter » (fondateur, 7 déc. 2026 : « il faut complètement supprimer ») : une
+  // vente sans conseil, sans question ni alerte, laisse la bannière au repos.
+  useEffect(() => {
+    if (!cards || !entry || entry.items.length > 0 || (entry.questions ?? []).length > 0 || entry.alerts.length > 0) return;
+    if (island.stage !== "advice" && island.stage !== "ready") return;
+    dispatch({ type: "host", command: { op: "remove", id: entry.id }, now: Date.now() });
+  }, [cards, entry, island.stage]);
   // Les conseils déjà vendus (bipés, ou marqués « Vendu ») : la bannière repliée le montre d'elle-même.
   const soldCount = entry ? entry.items.filter((item) => item.outcome === "SOLD").length : 0;
   const questions = entry?.questions ?? [];
@@ -695,11 +704,12 @@ export function PosteIsland() {
                 });
                 if (textWord) send({ type: "word", word: textWord });
               });
+          // Les conseils en stock partent EN MÊME TEMPS (fondateur, 7 déc. 2026 : « la bannière avec la question et la bannière avec
+          // le scan, tout doit être lié ») : la vente s'ouvre comme après un bip, le produit conseillé bipé ensuite passe en Vendu.
+          showAdvice();
           void reply.then((value) => {
-            if (value.kind === "conseils") {
-              setVidalQ(null);
-              showAdvice();
-            } else setVidalQ({ question, loading: false, answer: value.answer, sources: value.sources, error: value.error });
+            if (value.kind === "conseils") setVidalQ(null);
+            else setVidalQ((current) => (current && current.question === question ? { question, loading: false, answer: value.answer, sources: value.sources, error: value.error } : current));
           });
         }}
       />
@@ -802,11 +812,13 @@ export function PosteIsland() {
           drag.current = null;
         }}
       >
-        {vidalQ && !entry ? (
+        {vidalQ ? (
           <FicheSource.Provider value={ficheLoader}>
             <VidalAnswerIsland
               state={vidalQ}
               width={STAGE_WIDTH.advice}
+              advice={entry && island.stage === "advice" ? entry.items.map((item) => item.name) : null}
+              onShowAdvice={() => setVidalQ(null)}
               onClose={() => setVidalQ(null)}
               onAgain={() => {
                 setVidalQ(null);
