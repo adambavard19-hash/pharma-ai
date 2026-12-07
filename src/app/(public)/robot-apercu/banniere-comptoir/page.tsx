@@ -14,8 +14,8 @@ const TRY: { title: string; lines: string[] }[] = [
   {
     title: "Bannière fermée",
     lines: [
-      "En haut, « Ordonnance reconnue : Infection ORL avec toux » : les médicaments sont reliés entre eux.",
-      "Par conseil : pour quel médicament, le produit, le prix, le stock. Surstock, date courte, challenge en repères.",
+      "Les médicaments sont reliés entre eux (ici : infection ORL avec toux, reconnue en interne, sans l'écrire) : 1 à 3 conseils pour toute l'ordonnance, du n° 1 au n° 3, plus la routine.",
+      "Par conseil : son rang, le produit, le prix, le stock. Surstock, date courte, challenge en repères. Le médicament concerné se lit en ouvrant.",
       "Un petit ⚠ rouge quand une précaution compte (Lactibiane).",
       "La routine en violet : pour quel médicament, son titre, combien de produits.",
       "3 conseils au plus : la routine compte pour un.",
@@ -35,7 +35,7 @@ const TRY: { title: string; lines: string[] }[] = [
     title: "Fiche VIDAL (cliquez un nom souligné)",
     lines: [
       "Le nom du produit, le médicament (« pour AMOXICILLINE… »), chaque produit de la routine et chaque produit proposé par une réponse.",
-      "L'essentiel : ce que c'est, indications, comment le prendre, contre-indications, grossesse. « Toute la fiche VIDAL » pour le détail.",
+      "Résumée et en rubriques : en bref, à quoi ça sert, comment le prendre (quantités en gras), ne pas utiliser si, grossesse. « Toute la fiche VIDAL » pour le détail.",
       "« Retour » ramène là où vous étiez.",
     ],
   },

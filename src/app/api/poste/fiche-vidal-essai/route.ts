@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (!hit) return NextResponse.json({ ok: false, error: "Produit introuvable dans VIDAL." });
     const sheet = await vidalSheet(hit.vidalId, { withDocument: true });
     if (!sheet) return NextResponse.json({ ok: false, error: "Fiche VIDAL illisible." });
-    if (new URL(request.url).searchParams.has("brut")) return NextResponse.json({ monograph: sheet.monograph ? plainText(sheet.monograph) : null });
+    if (new URL(request.url).searchParams.has("brut")) return NextResponse.json({ classes: sheet.classes, atc: sheet.atc, monograph: sheet.monograph ? plainText(sheet.monograph) : null });
     return NextResponse.json({ ok: true, fiche: { ...ficheOf(sheet), ...(otherDose ? { otherDose: true } : {}) } });
   } catch {
     return NextResponse.json({ ok: false, error: "VIDAL ne répond pas." });

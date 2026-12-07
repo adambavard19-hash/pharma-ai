@@ -44,15 +44,19 @@ export function plainText(html: string): string {
     .trim();
 }
 
+const RCP_HEADING = /^(formes et présentations|composition|indications( thérapeutiques)?|posologie et mode d.administration|contre-indications|mises en garde et précautions d.emploi|interactions|fertilité\/grossesse\/allaitement|grossesse et allaitement|conduite et utilisation de machines|effets indésirables|surdosage|propriétés pharmacodynamiques)$/i;
+
 /** Les rubriques de la fiche texte VIDAL : chaque titre est une ligne en MAJUSCULES (« CONSEILS D'UTILISATION »). */
 export function sectionsOf(monograph: string | null): Map<string, string> {
   const sections = new Map<string, string>();
   if (!monograph) return sections;
   let current: string | null = null;
   for (const line of plainText(monograph).split("\n")) {
-    const heading = line.trim();
-    if (heading.length >= 4 && heading.length < 60 && heading === heading.toUpperCase() && /[A-ZÉÈ]/.test(heading)) {
-      current = heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    // « POSOLOGIE ET MODE D'ADMINISTRATION (début page) » : la mention de mise en page ne fait pas partie du titre.
+    const heading = line.trim().replace(/\s*\((?:début|fin|suite) page\)$/i, "");
+    // Parapharmacie : titres en MAJUSCULES ; médicaments (RCP) : titres connus en minuscules (« Posologie et mode d'administration »).
+    if ((heading.length >= 4 && heading.length < 60 && heading === heading.toUpperCase() && /[A-ZÉÈ]/.test(heading)) || RCP_HEADING.test(heading)) {
+      current = heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
       continue;
     }
     if (current) sections.set(current, `${sections.get(current) ?? ""}${sections.has(current) ? "\n" : ""}${heading}`);
@@ -61,7 +65,8 @@ export function sectionsOf(monograph: string | null): Map<string, string> {
 }
 
 function bounded(text: string | undefined | null, max = 360): string | null {
-  const clean = (text ?? "").trim();
+  // Les sous-titres d'une ou deux lignes courtes en tête (« Posologie », « Dose ») ne disent rien : on part du premier vrai texte.
+  const clean = (text ?? "").trim().replace(/^(?:[^\n]{1,24}\n)+(?=[^\n]{25,})/, "");
   if (clean.length < 4) return null;
   return clean.length > max ? `${clean.slice(0, max - 3).replace(/\s+\S*$/, "")}…` : clean;
 }
@@ -86,7 +91,8 @@ export function ficheOf(sheet: VidalSheet): BannerFiche {
     name: sheet.name,
     laboratory: sheet.laboratory,
     kindLabel,
-    what: bounded(firstSentence, 400) ?? sheet.classes.at(-1) ?? sheet.atc?.label ?? null,
+    // La famille VIDAL la plus précise qui dise ce que c'est (« Voie orale » ne le dit pas), sinon la classe ATC.
+    what: sheet.kind === "MEDICAMENT" ? drugFamily(sheet) : (bounded(firstSentence, 400) ?? sheet.classes.at(-1) ?? null),
     composition: sheet.kind === "MEDICAMENT" ? sheet.composition : bounded(pick(sections, /^COMPOSITION/), 1200),
     indications: sheet.indications.length ? sheet.indications.slice(0, MAX_LINES) : textIndications ? [bounded(textIndications, 1500)!] : [],
     howTo: bounded(pick(sections, /^POSOLOGIE/, /^CONSEILS D.UTILISATION/, /^MODE D.EMPLOI/, /^UTILISATION/), 1500),
@@ -96,4 +102,11 @@ export function ficheOf(sheet: VidalSheet): BannerFiche {
     sideEffects: sheet.sideEffects.slice(0, MAX_LINES),
     baseDate: sheet.baseDate,
   };
+}
+
+/** Ce qu'est un médicament, en clair : sa famille VIDAL (2e niveau) et sa substance — « Hypnotiques · zolpidem ». */
+function drugFamily(sheet: VidalSheet): string | null {
+  const family = sheet.classes.filter((label) => !/^voies?\b|^formes?\b/i.test(label.trim()))[1] ?? null;
+  const substance = sheet.atc?.label ? sheet.atc.label.charAt(0) + sheet.atc.label.slice(1).toLowerCase() : null;
+  return [family, substance?.toLowerCase()].filter(Boolean).join(" · ") || null;
 }

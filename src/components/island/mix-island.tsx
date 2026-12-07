@@ -179,8 +179,6 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
   const heads = everyAdvice ? order : headsByBox(items, order, sold);
   // Un conseil vendu (le logiciel de caisse le dit) descend en bas, grisé, coché : il laisse la place aux autres (6 déc. 2026).
   const cardHeads = [...heads.filter((head) => !sold(head)), ...heads.filter((head) => sold(head))];
-  // La situation reconnue sur toute l'ordonnance (« Infection ORL avec toux ») : une fois, en haut de la bannière.
-  const situation = items.find((entry) => entry.sheet?.situation)?.sheet?.situation ?? null;
   // Une ligne du haut : la grande bannière s'ouvre (ou reste ouverte) sur ce conseil.
   const show = (head: number) => {
     setAt(Math.max(0, order.indexOf(head)));
@@ -356,19 +354,10 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
             <div className="crd-pad relative p-2">
               {reduceBar}
               <div data-ile-cartes="" className="rounded-[18px] bg-white p-1.5 shadow-[0_12px_32px_-18px_rgba(15,43,38,0.55)]" style={{ color: L.ink }}>
-                {situation && (
-                  <div data-ile-situation="" className="mx-0.5 mb-1 rounded-xl px-2 py-1.5" style={{ background: "#F1EEFF" }}>
-                    <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] uppercase" style={{ color: "#6B4FD8" }}>Ordonnance reconnue</p>
-                    <p className="text-[12.5px] leading-[16px] font-bold">{situation.title}</p>
-                    {situation.drugs.length > 0 && <p className="text-[10.5px] leading-[14px] break-words" style={{ color: L.muted }}>{situation.drugs.join(" · ")}</p>}
-                  </div>
-                )}
                 {cardHeads.map((head, row) => {
                   const advice = items[head];
                   const active = open && head === index;
                   const done = sold(head);
-                  // Deux conseils de suite pour le même médicament : un seul titre « POUR … » (6 déc. 2026).
-                  const sameDrug = row > 0 && Boolean(advice.drug) && items[cardHeads[row - 1]].drug === advice.drug;
                   return (
                     <div key={head} className={`crd-in${row > 0 ? " mt-1 border-t border-[#E3EBE8] pt-1" : ""}`} style={{ animationDelay: `${row * 90}ms` }}>
                       <button
@@ -388,7 +377,9 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                         <span className="min-w-0 flex-1">
                           {/* Le médicament de la vente en premier, en haut à gauche (fondateur, 6 déc. 2026 : « le médicament de base en
                               haut à gauche, c'est pas mal »). */}
-                          {advice.drug && !sameDrug && <span data-ile-mix-pour="" className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {advice.drug}</span>}
+                          {/* Les conseils de TOUTE l'ordonnance, du n° 1 au n° 3 (fondateur, 6 déc. 2026 : « c'est censé relier les médicaments ;
+                              pas un conseil pour l'amoxicilline puis un autre pour le Zolpidem ») : le médicament se lit en ouvrant. */}
+                          <span data-ile-mix-rang="" className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] uppercase" style={{ color: L.green }}>Conseil n° {row + 1}</span>
                           {/* Le nom ENTIER, jamais coupé de « … », à côté de la coche « Vendu » (fondateur, 29 oct. puis 2 nov. 2026). */}
                           <span className="flex items-start gap-1.5 text-[13px] leading-[16px] font-bold">
                             <span className="min-w-0 break-words">
@@ -463,7 +454,7 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                         ))}
                       </span>
                       <span className="min-w-0 flex-1">
-                        {routine.view.drug && <span className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: "#6B4FD8" }}>Routine pour {routine.view.drug}</span>}
+                        <span className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] uppercase" style={{ color: "#6B4FD8" }}>Routine</span>
                         <span className="block text-[12.5px] leading-[16px] font-bold break-words">{routine.view.title}</span>
                         <span className="block text-[11px]" style={{ color: L.muted }}>{routine.view.steps.length} produits, étape par étape</span>
                       </span>
