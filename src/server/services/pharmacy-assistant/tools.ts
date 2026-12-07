@@ -225,7 +225,7 @@ async function vidalFiche(_ctx: PharmacyToolContext, input: Input): Promise<Tool
     contre_indications: sheet.contraindications.map((c) => `${c.label}${c.absolute ? "" : " (relative)"}`),
     effets_indesirables: sheet.sideEffects,
     interactions_alimentaires: sheet.foodInteractions,
-    fiche_texte: sheet.monograph,
+    fiche_texte: sheet.monograph ? sheet.monograph.slice(0, 8_000) : null,
     autres_produits_du_meme_nom: hits.slice(1).map((hit) => hit.name),
     source: `VIDAL${sheet.baseDate ? `, base du ${sheet.baseDate.split("-").reverse().join("/")}` : ""}`,
   };

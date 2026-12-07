@@ -37,6 +37,8 @@ export type HostCommand =
   | { op: "bilan"; id: string; url: string; error?: string }
   /** La fiche VIDAL d'un produit cliqué sur la bannière (agent 0.10.35 et suivants, fondateur 7 déc. 2026), ou pourquoi elle manque. */
   | { op: "fiche"; id: string; name: string; fiche?: BannerFiche; error?: string }
+  /** La réponse VIDAL à la question libre, bannière au repos (agent 0.10.36 et suivants) ; « conseils » : pas une question pour VIDAL. */
+  | { op: "vidal"; question: string; kind: "vidal" | "conseils"; answer?: string; sources?: string[]; error?: string }
   | { op: "quit" };
 
 /** Les quatre places possibles : en haut (par défaut), en bas, ou debout contre le bord gauche ou droit de l'écran. */
@@ -259,6 +261,7 @@ function onHost(view: PosteView, command: HostCommand, now: number): PosteView {
     case "help":
     case "bilan":
     case "fiche":
+    case "vidal":
       // Les réponses de l'Aide et le lien du bilan vivent dans la page (poste-island), pas dans l'état de la vente.
       return view;
     case "remove":
@@ -340,6 +343,12 @@ export function askWord(value: string): string | null {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return `DEMANDE ${btoa(binary)}`;
+}
+
+/** « QUESTION <texte en base64> » : la question libre, bannière au repos, pour une réponse VIDAL (agent 0.10.36 et suivants). */
+export function vidalQuestionWord(value: string): string | null {
+  const word = askWord(value);
+  return word ? word.replace(/^DEMANDE /, "QUESTION ") : null;
 }
 
 /** Ce que l'« Aide » sait du conseil affiché : son nom, pourquoi, la posologie connue, ce qu'il faut dire au patient. */
@@ -473,6 +482,17 @@ export function parseCommand(raw: unknown): HostCommand | null {
       const error = typeof command.error === "string" ? command.error.replace(/\s+/g, " ").trim().slice(0, 200) : "";
       const fiche = isFiche(command.fiche) ? command.fiche : undefined;
       return fiche || error ? { op: "fiche", id: command.id, name, ...(fiche ? { fiche } : {}), ...(error ? { error } : {}) } : null;
+    }
+    case "vidal": {
+      const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+      const question = text(command.question, 300);
+      if (!question) return null;
+      const answer = text(command.answer, 1400);
+      const error = text(command.error, 200);
+      const sources = Array.isArray(command.sources) ? command.sources.map((source) => text(source, 160)).filter(Boolean).slice(0, 3) : [];
+      const kind = command.kind === "conseils" ? "conseils" : "vidal";
+      if (kind === "vidal" && !answer && !error) return null;
+      return { op: "vidal", question, kind, ...(answer ? { answer } : {}), ...(sources.length ? { sources } : {}), ...(error ? { error } : {}) };
     }
     case "done":
       return isDone(command.info) ? { op: "done", info: command.info } : null;

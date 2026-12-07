@@ -44,7 +44,7 @@ export function plainText(html: string): string {
     .trim();
 }
 
-const RCP_HEADING = /^(formes et présentations|composition|indications( thérapeutiques)?|posologie et mode d.administration|contre-indications|mises en garde et précautions d.emploi|interactions|fertilité\/grossesse\/allaitement|grossesse et allaitement|conduite et utilisation de machines|effets indésirables|surdosage|propriétés pharmacodynamiques)$/i;
+const RCP_HEADING = /^(formes et présentations|composition|indications( thérapeutiques)?|posologie et mode d.administration|contre-indications|mises en garde et précautions d.emploi|interactions|fertilité\/grossesse\/allaitement|grossesse\/allaitement|grossesse et allaitement|conduite et utilisation de machines|effets indésirables|surdosage|propriétés pharmacodynamiques)$/i;
 
 /** Les rubriques de la fiche texte VIDAL : chaque titre est une ligne en MAJUSCULES (« CONSEILS D'UTILISATION »). */
 export function sectionsOf(monograph: string | null): Map<string, string> {
@@ -97,7 +97,7 @@ export function ficheOf(sheet: VidalSheet): BannerFiche {
     indications: sheet.indications.length ? sheet.indications.slice(0, MAX_LINES) : textIndications ? [bounded(textIndications, 1500)!] : [],
     howTo: bounded(pick(sections, /^POSOLOGIE/, /^CONSEILS D.UTILISATION/, /^MODE D.EMPLOI/, /^UTILISATION/), 1500),
     precautions: bounded(pick(sections, /^PRECAUTIONS/, /^MISES? EN GARDE/), 1500),
-    pregnancy: bounded(pick(sections, /GROSSESSE|ALLAITEMENT/), 800),
+    pregnancy: bounded(pick(sections, /GROSSESSE|ALLAITEMENT/), 2500),
     contraindications: sheet.contraindications.map((item) => item.label).slice(0, MAX_LINES),
     sideEffects: sheet.sideEffects.slice(0, MAX_LINES),
     baseDate: sheet.baseDate,

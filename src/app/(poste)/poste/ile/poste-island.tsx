@@ -11,6 +11,7 @@ import { IslandShell, ISLAND_CSS } from "@/components/island/island-shell";
 import { IslandQuestions } from "@/components/island/island-questions";
 import { MixIsland, type HelpExchange, type ReduceStyle } from "@/components/island/mix-island";
 import { FicheSource, ficheFromUrl, type FicheLoader, type FicheResult } from "@/components/island/vidal-fiche";
+import { VidalAnswerIsland, type VidalAnswerState } from "@/components/island/vidal-answer";
 import { Robot } from "@/components/robot";
 import {
   adviceLink,
@@ -23,6 +24,7 @@ import {
   askWord,
   helpWord,
   ficheWord,
+  vidalQuestionWord,
   type HelpAdvice,
   servedWord,
   shouldAskServed,
@@ -240,10 +242,18 @@ export function PosteIsland() {
     fichesWaiting.current.delete(name);
     for (const resolve of waiting) resolve(result);
   }, []);
+  // La question libre au repos (fondateur, 7 déc. 2026) : la réponse VIDAL attendue de l'agent (commande « vidal »).
+  const [vidalQ, setVidalQ] = useState<VidalAnswerState | null>(null);
+  type VidalReply = { kind: "vidal" | "conseils"; answer?: string; sources?: string[]; error?: string };
+  const questionsWaiting = useRef(new Map<string, (reply: VidalReply) => void>());
   const { send } = useBridge(
     useCallback(
       (command: HostCommand) => {
-        if (command.op === "fiche") receiveFiche(command.name, command.fiche ? { ok: true, fiche: command.fiche } : { ok: false, error: command.error ?? "Fiche indisponible." });
+        if (command.op === "vidal") {
+          const resolve = questionsWaiting.current.get(command.question);
+          questionsWaiting.current.delete(command.question);
+          resolve?.({ kind: command.kind, answer: command.answer, sources: command.sources, error: command.error });
+        } else if (command.op === "fiche") receiveFiche(command.name, command.fiche ? { ok: true, fiche: command.fiche } : { ok: false, error: command.error ?? "Fiche indisponible." });
         else if (command.op === "help") receiveHelp(command.id, command.question, command.answer, command.error);
         else if (command.op === "bilan") setBilanQr((current) => (current && current.sale === command.id ? { sale: command.id, loading: false, url: command.url, error: command.error } : current));
         else dispatch({ type: "host", command, now: Date.now() });
@@ -262,7 +272,7 @@ export function PosteIsland() {
     return (raw) =>
       new Promise<FicheResult>((resolve) => {
         const name = raw.replace(/\s+/g, " ").trim().slice(0, 160);
-        const text = saleId ? ficheWord(saleId, name) : null;
+        const text = ficheWord(saleId ?? "repos", name);
         if (!text) return resolve({ ok: false, error: "Fiche indisponible." });
         const timer = setTimeout(() => receiveFiche(name, { ok: false, error: "VIDAL ne répond pas pour l'instant." }), 20_000);
         const list = fichesWaiting.current.get(name) ?? [];
@@ -653,13 +663,44 @@ export function PosteIsland() {
         onClose={() => setAsking(false)}
         onAsk={(text) => {
           setAsking(false);
-          dispatch({ type: "host", command: { op: "scan" }, now: Date.now() });
-          if (new URLSearchParams(window.location.search).get("essai") === "demande") {
-            void askLocally(text).then((shown) => {
-              if (shown) dispatch({ type: "host", command: { op: "show", entry: shown }, now: Date.now() });
-              else dispatch({ type: "timeout" });
-            });
-          } else word(askWord(text));
+          const essai = new URLSearchParams(window.location.search).get("essai") === "demande";
+          // Les conseils en stock, comme après un bip (« mal de gorge, adulte ») : ce qui se faisait avant la réponse VIDAL.
+          const showAdvice = () => {
+            dispatch({ type: "host", command: { op: "scan" }, now: Date.now() });
+            if (essai) {
+              void askLocally(text).then((shown) => {
+                if (shown) dispatch({ type: "host", command: { op: "show", entry: shown }, now: Date.now() });
+                else dispatch({ type: "timeout" });
+              });
+            } else word(askWord(text));
+          };
+          // D'abord VIDAL : une question sur un médicament ou un produit cité y trouve sa réponse ; sinon, les conseils en stock.
+          const question = text.replace(/\s+/g, " ").trim().slice(0, 300);
+          setVidalQ({ question, loading: true });
+          const reply: Promise<VidalReply> = essai
+            ? fetch("/api/poste/question-essai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) })
+                .then((response) => response.json() as Promise<{ ok: boolean; kind?: "vidal" | "conseils"; answer?: string; sources?: string[]; error?: string }>)
+                .then((data) => (data.ok ? { kind: data.kind ?? "vidal", answer: data.answer, sources: data.sources } : { kind: "vidal" as const, error: data.error ?? "VIDAL n'a pas pu répondre." }))
+                .catch(() => ({ kind: "vidal" as const, error: "VIDAL n'a pas pu répondre." }))
+            : new Promise<VidalReply>((resolve) => {
+                const textWord = vidalQuestionWord(question);
+                // Un logiciel de poste d'avant 0.10.36 ne connaît pas la question VIDAL : les conseils en stock, comme avant.
+                const timer = setTimeout(() => {
+                  questionsWaiting.current.delete(question);
+                  resolve({ kind: "conseils" });
+                }, 30_000);
+                questionsWaiting.current.set(question, (value) => {
+                  clearTimeout(timer);
+                  resolve(value);
+                });
+                if (textWord) send({ type: "word", word: textWord });
+              });
+          void reply.then((value) => {
+            if (value.kind === "conseils") {
+              setVidalQ(null);
+              showAdvice();
+            } else setVidalQ({ question, loading: false, answer: value.answer, sources: value.sources, error: value.error });
+          });
         }}
       />
     ) : undefined,
@@ -761,7 +802,19 @@ export function PosteIsland() {
           drag.current = null;
         }}
       >
-        {greeting ? (
+        {vidalQ && !entry ? (
+          <FicheSource.Provider value={ficheLoader}>
+            <VidalAnswerIsland
+              state={vidalQ}
+              width={STAGE_WIDTH.advice}
+              onClose={() => setVidalQ(null)}
+              onAgain={() => {
+                setVidalQ(null);
+                setAsking(true);
+              }}
+            />
+          </FicheSource.Provider>
+        ) : greeting ? (
           <IslandShell width={GREETING_WIDTH} tone="success" contentKey="bonjour" label="Bonjour du robot PharmaBoost">
             {/* Le même habit que « Bravo ! » en fin de vente : le robot en blouse qui saute, le titre doré, le texte bien lisible.
                 Seul « OK » ferme le message. Jamais de champ, jamais de focus demandé : le clavier reste au logiciel de gestion. */}
@@ -1052,7 +1105,7 @@ async function askLocally(text: string): Promise<HostEntry | null> {
   }
 }
 
-const ASK_EXAMPLES = ["Mal de gorge, adulte", "Diarrhée depuis hier", "Peau sèche, enfant 6 ans", "Fatigue, examens"];
+const ASK_EXAMPLES = ["Doliprane 1000 pendant la grossesse ?", "Ibuprofène 400 avec Kardégic 75 ?", "Smecta pour un enfant de 4 ans, quelle dose ?", "Mal de gorge, adulte"];
 
 /**
  * Dans la capsule au repos (fondateur, 23 oct. 2026, essai A) : « Votre patient vous pose une question ? », puis un champ pour

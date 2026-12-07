@@ -37,12 +37,15 @@ const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g,
  * contenances et dosages, puis on raccourcit mot par mot (jamais sous deux mots) ; le produit trouvé doit porter le premier mot
  * (la marque), sinon rien — jamais la fiche d'un autre produit. Un code-barres, quand on l'a, est cherché tel quel.
  */
-async function findByName(query: string) {
+export async function findByName(query: string) {
   if (/^\d{7,13}$/.test(query)) return { hit: (await findVidalProducts(query, 1))[0], otherDose: false };
   const words = query.split(/\s+/).filter((word) => !/^(\d+([.,]\d+)?)?(ml|g|mg|l|cl|cp|gel|gelules?|comprimes?|x\d+|\d+)$/i.test(word));
   const brand = fold(words[0] ?? "");
   const asked = fold(query);
-  const doses = [...asked.matchAll(/\b(\d+(?:[.,]\d+)?)\s?(mg|g)\b/g)].map((match) => ({ value: match[1], unit: match[2] }));
+  const withUnit = [...asked.matchAll(/\b(\d+(?:[.,]\d+)?)\s?(mg|g)\b/g)].map((match) => ({ value: match[1], unit: match[2] }));
+  // « Ibuprofène 400 », « Kardégic 75 » : un nombre seul après le nom, au comptoir, ce sont des milligrammes.
+  const bare = withUnit.length ? [] : [...asked.matchAll(/\b(\d{2,4})\b(?!\s?(?:ml|cl|l|gel|cp|comprimes?|gelules?|sachets?))/g)].map((match) => ({ value: match[1], unit: "mg" }));
+  const doses = [...withUnit, ...bare];
   // Une forme enfant ou bébé n'est jamais prise pour la forme adulte (posologie différente), sauf si le libellé le dit.
   const otherPublic = (name: string) => /\b(enfants?|bebes?|nourrissons?|junior|kids?)\b/.test(fold(name)) && !/\b(enfants?|bebes?|nourrissons?|junior|kids?)\b/.test(asked);
   // Le libellé avec son dosage d'abord (« AMOXICILLINE BIOGARAN 1 g »), puis raccourci.

@@ -6040,6 +6040,10 @@ var NoticeCenter = class {
   help(saleId, question, answer, error = "") {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "help", id: saleId, question, answer, ...error ? { error } : {} });
   }
+  /** La réponse VIDAL à la question libre : seulement l'île sait la montrer. */
+  vidal(question, result) {
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "vidal", question, kind: result.kind === "conseils" ? "conseils" : "vidal", ...result.answer ? { answer: result.answer } : {}, ...result.sources ? { sources: result.sources } : {}, ...result.error ? { error: result.error } : {} });
+  }
   /** La fiche VIDAL d'un produit cliqué : seulement l'île sait la montrer. */
   fiche(saleId, name, fiche, error = "") {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "fiche", id: saleId, name, ...fiche ? { fiche } : {}, ...error ? { error } : {} });
@@ -6241,6 +6245,11 @@ var NoticeCenter = class {
         this.options.log(`Avis : action ${word} impossible (${error instanceof Error ? error.message : String(error)}).`);
       }
     };
+    if (word === "QUESTION") {
+      const text = saleId && !argument && saleId.length <= 600 ? Buffer.from(saleId, "base64").toString("utf8").replace(/\s+/g, " ").trim() : "";
+      if (text.length >= 2 && text.length <= 300) act({ kind: "question", text });
+      return;
+    }
     if (word === "DEMANDE") {
       const text = saleId && !argument && saleId.length <= 600 ? Buffer.from(saleId, "base64").toString("utf8").replace(/\s+/g, " ").trim() : "";
       if (text.length >= 2 && text.length <= 300) act({ kind: "ask", text });
@@ -6980,7 +6989,7 @@ function shouldGreet(state) {
 var import_node_fs12 = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path11 = require("node:path");
-var VERSION = "0.10.35";
+var VERSION = "0.10.36";
 var CONFIG_PATH = process.env.PHARMABOOST_CONNECT_CONFIG ?? (0, import_node_path11.join)(process.cwd(), "pharmaboost-connect.json");
 var LOG_PATH = (0, import_node_path11.join)((0, import_node_path11.dirname)(CONFIG_PATH), "pharmaboost-connect.log");
 var LOG_MAX_BYTES = 2 * 1024 * 1024;
@@ -7318,6 +7327,17 @@ async function handleAction(action) {
     }
     return;
   }
+  if (config && action.kind === "question") {
+    try {
+      const result = await postJson(config, "/api/agent/question", { question: action.text });
+      if (result.body?.ok) notices.vidal(action.text, { kind: result.body.kind, answer: result.body.answer, sources: result.body.sources });
+      else notices.vidal(action.text, { error: result.body?.error ?? "VIDAL n'a pas pu r\xE9pondre." });
+    } catch (error) {
+      notices.vidal(action.text, { error: "VIDAL n'a pas pu r\xE9pondre (r\xE9seau)." });
+      log(`Question VIDAL impossible : ${error instanceof Error ? error.message : String(error)}.`);
+    }
+    return;
+  }
   if (config && action.kind === "fiche") {
     try {
       const result = await postJson(config, "/api/agent/fiche", { nom: action.name });
@@ -7340,7 +7360,7 @@ async function handleAction(action) {
     }
     return;
   }
-  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr" || action.kind === "fiche") return;
+  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr" || action.kind === "fiche" || action.kind === "question") return;
   if (watched) watched.lastChange = Date.now();
   try {
     if (action.kind === "sold" || action.kind === "not_sold" || action.kind === "undo") {

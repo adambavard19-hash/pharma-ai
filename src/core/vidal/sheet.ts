@@ -133,7 +133,7 @@ export function buildSheet(input: {
     contraindications: input.contraindications ? contraindicationsOf(input.contraindications) : [],
     sideEffects: input.sideEffects ? titles(input.sideEffects, 30) : [],
     foodInteractions: input.foodInteractions ? titles(input.foodInteractions, 10) : [],
-    monograph: docEntry?.content ? docEntry.content.slice(0, 8_000) : null,
+    monograph: docEntry?.content ? docEntry.content.slice(0, 80_000) : null,
     baseDate: updated ? updated[1] : null,
   };
 }

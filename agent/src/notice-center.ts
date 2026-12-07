@@ -127,6 +127,8 @@ export type HostAction =
   | { kind: "bilan_qr"; saleId: string }
   /** Clic sur un nom de produit de l'île (« FICHE <vente> <nom en base64> ») : sa fiche VIDAL, lue au serveur (seul le nom part). */
   | { kind: "fiche"; saleId: string; name: string }
+  /** La question libre, bannière au repos (« QUESTION <texte en base64> ») : la réponse lue dans VIDAL. */
+  | { kind: "question"; text: string }
   /** Clic sur la carte d'un conseil de l'île (« OUVRIR <adresse> ») : la page de la vente, dans le navigateur du PC — adresse revérifiée par l'agent (sale-link.ts). */
   | { kind: "open_sale"; url: string };
 
@@ -508,6 +510,11 @@ export class NoticeCenter {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "help", id: saleId, question, answer, ...(error ? { error } : {}) });
   }
 
+  /** La réponse VIDAL à la question libre : seulement l'île sait la montrer. */
+  vidal(question: string, result: { kind?: string; answer?: string; sources?: string[]; error?: string }): void {
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "vidal", question, kind: result.kind === "conseils" ? "conseils" : "vidal", ...(result.answer ? { answer: result.answer } : {}), ...(result.sources ? { sources: result.sources } : {}), ...(result.error ? { error: result.error } : {}) });
+  }
+
   /** La fiche VIDAL d'un produit cliqué : seulement l'île sait la montrer. */
   fiche(saleId: string, name: string, fiche: unknown, error = ""): void {
     if (this.host && this.banner && this.window === "ile") this.send({ op: "fiche", id: saleId, name, ...(fiche ? { fiche } : {}), ...(error ? { error } : {}) });
@@ -726,6 +733,11 @@ export class NoticeCenter {
         this.options.log(`Avis : action ${word} impossible (${error instanceof Error ? error.message : String(error)}).`);
       }
     };
+    if (word === "QUESTION") {
+      const text = saleId && !argument && saleId.length <= 600 ? Buffer.from(saleId, "base64").toString("utf8").replace(/\s+/g, " ").trim() : "";
+      if (text.length >= 2 && text.length <= 300) act({ kind: "question", text });
+      return;
+    }
     if (word === "DEMANDE") {
       // Le texte est en base64 (UTF-8) : un mot, sans espace. Borné, sur une ligne.
       const text = saleId && !argument && saleId.length <= 600 ? Buffer.from(saleId, "base64").toString("utf8").replace(/\s+/g, " ").trim() : "";

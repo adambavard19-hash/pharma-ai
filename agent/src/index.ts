@@ -49,7 +49,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync, renameSync, stat
 import { hostname } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 
-const VERSION = "0.10.35";
+const VERSION = "0.10.36";
 const CONFIG_PATH = process.env.PHARMABOOST_CONNECT_CONFIG ?? join(process.cwd(), "pharmaboost-connect.json");
 const LOG_PATH = join(dirname(CONFIG_PATH), "pharmaboost-connect.log");
 const LOG_MAX_BYTES = 2 * 1024 * 1024;
@@ -516,6 +516,18 @@ async function handleAction(action: HostAction): Promise<void> {
     }
     return;
   }
+  if (config && action.kind === "question") {
+    // La question libre, bannière au repos (fondateur, 7 déc. 2026) : la réponse lue dans VIDAL par le serveur.
+    try {
+      const result = await postJson<{ ok: boolean; kind?: string; answer?: string; sources?: string[]; error?: string }>(config, "/api/agent/question", { question: action.text });
+      if (result.body?.ok) notices.vidal(action.text, { kind: result.body.kind, answer: result.body.answer, sources: result.body.sources });
+      else notices.vidal(action.text, { error: result.body?.error ?? "VIDAL n'a pas pu répondre." });
+    } catch (error) {
+      notices.vidal(action.text, { error: "VIDAL n'a pas pu répondre (réseau)." });
+      log(`Question VIDAL impossible : ${error instanceof Error ? error.message : String(error)}.`);
+    }
+    return;
+  }
   if (config && action.kind === "fiche") {
     // La fiche VIDAL d'un produit cliqué sur l'île (fondateur, 7 déc. 2026) : seul le nom du produit part au serveur.
     try {
@@ -540,7 +552,7 @@ async function handleAction(action: HostAction): Promise<void> {
     }
     return;
   }
-  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr" || action.kind === "fiche") return;
+  if (!config || action.kind === "view" || action.kind === "open_space" || action.kind === "open_sale" || action.kind === "ask" || action.kind === "help" || action.kind === "bilan_qr" || action.kind === "fiche" || action.kind === "question") return;
   if (watched) watched.lastChange = Date.now();
   try {
     if (action.kind === "sold" || action.kind === "not_sold" || action.kind === "undo") {
