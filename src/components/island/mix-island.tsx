@@ -1,7 +1,7 @@
 "use client";
 
 import { OVERSTOCK_LABEL } from "@/core/overstock/campaign";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hourglass, LifeBuoy, MessageCircle, Minus, Pill, Star, X } from "lucide-react";
 import type { HelpAdvice } from "@/core/poste/island-bridge";
 import { BANNER } from "../../../agent/src/banner-design";
@@ -12,6 +12,7 @@ import type { IslandAdvice } from "./counter-island";
 import { withoutMargin } from "./no-margin";
 import { sendsToDoctor } from "@/core/counter/answer-filter";
 import { IslandShell } from "./island-shell";
+import { FicheIsland, FicheLink, FicheOpener, FicheSource } from "./vidal-fiche";
 import { HelixBackdrop } from "@/components/app/helix/helix-backdrop";
 import { islandTheme, MIX_PAPER, PHARMABOOST_GREEN } from "./island-theme";
 import { ROUTINE_CSS, RoutineIsland, RoutineThumbs, type IslandRoutine } from "./routine-island";
@@ -156,6 +157,10 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
   // clignotent à droite de la petite bannière et, au survol, la routine s'ouvre dans une deuxième bannière.
   const routine = routineOf(items, outcomes);
   const [routineOpen, setRoutineOpen] = useState(initialPanel === "routine");
+  // Le produit dont la fiche VIDAL est ouverte ; les produits ne sont cliquables que si la bannière sait où lire une fiche.
+  const [fiche, setFiche] = useState<string | null>(null);
+  const ficheSource = useContext(FicheSource);
+  const openFiche = ficheSource ? setFiche : null;
   const allOrder = bestOrder(items);
   const order = routine && routine.indexes.length < items.length ? allOrder.filter((i) => !routine.indexes.includes(i)) : allOrder;
   const sold = (index: number) => outcomes[index] === "SOLD";
@@ -277,12 +282,24 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
     </div>
   );
 
+  if (cards && fiche) {
+    // La fiche VIDAL d'un produit prend la place de ce qui était ouvert ; « Retour » y ramène (6 déc. 2026).
+    return (
+      <>
+        <style>{`${ROUTINE_CSS}\n${SCAN_CSS}\n${CARDS_CSS}`}</style>
+        <FicheIsland name={fiche} width={narrow ? 248 : 256} onBack={() => setFiche(null)} />
+      </>
+    );
+  }
+
   if (cards && routine && routineOpen) {
     // La routine ouverte prend aussi la place de la liste (6 déc. 2026) : une seule bannière à l'écran.
     return (
       <>
         <style>{`${ROUTINE_CSS}\n${SCAN_CSS}\n${CARDS_CSS}`}</style>
-        <RoutineIsland routine={routine.view} width={narrow ? 248 : 256} cards onClose={() => setRoutineOpen(false)} />
+        <FicheOpener.Provider value={openFiche}>
+          <RoutineIsland routine={routine.view} width={narrow ? 248 : 256} cards onClose={() => setRoutineOpen(false)} />
+        </FicheOpener.Provider>
       </>
     );
   }
@@ -293,6 +310,7 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
     return (
       <>
         <style>{`${ROUTINE_CSS}\n${SCAN_CSS}\n${CARDS_CSS}`}</style>
+        <FicheOpener.Provider value={openFiche}>
         <AdviceIsland
           item={item}
           width={narrow ? 248 : 256}
@@ -302,6 +320,7 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
           alternatives={alternatives.slice(0, 2).map(({ i, pos }) => ({ item: items[i], go: () => go(pos) }))}
           help={help}
         />
+        </FicheOpener.Provider>
       </>
     );
   }
@@ -837,7 +856,7 @@ function Ask({ item }: { item: IslandAdvice }) {
                 <p>→ {chosen.say}</p>
                 {chosen.product && (
                   <p data-pitch-product="" className="mt-1 flex flex-wrap items-center gap-x-2 font-semibold">
-                    <span className="min-w-0 flex-1 break-words">{chosen.product.name}</span>
+                    <FicheLink name={chosen.product.name} className="min-w-0 flex-1 break-words">{chosen.product.name}</FicheLink>
                     {chosen.product.price && <span className="tabular-nums" style={{ color: L.green }}>{chosen.product.price}</span>}
                     {chosen.product.margin && <span className="rounded px-1 text-[10px] font-bold tabular-nums" style={{ background: "#FFF5D6", color: "#9A6400" }}>Marge {chosen.product.margin}</span>}
                   </p>
@@ -1043,7 +1062,10 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
               ) : null}
               <div className="min-w-0 flex-1">
                 {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {item.drug}</p>}
-                <p data-ile-mix-nom="" className="text-[13.5px] leading-[17px] font-bold break-words">{shown.name}</p>
+                {/* Le titre ouvre la fiche VIDAL complète (fondateur, 6 déc. 2026 : « quand tu cliques sur le titre du médicament »). */}
+                <p data-ile-mix-nom="" className="text-[13.5px] leading-[17px] font-bold break-words">
+                  <FicheLink name={shown.name}>{shown.name}</FicheLink>
+                </p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
                   {shown.price && shown.stock !== "UNKNOWN" && <span className="text-[13px] font-bold tabular-nums" style={{ color: L.green }}>{shown.price}</span>}
                   <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(shown as IslandAdvice), background: stockTint(shown as IslandAdvice) }}>

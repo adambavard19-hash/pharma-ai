@@ -1,5 +1,6 @@
 "use client";
 
+import { FicheLink } from "./vidal-fiche";
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight, Layers, X } from "lucide-react";
 import { HelixBackdrop } from "@/components/app/helix/helix-backdrop";
@@ -207,7 +208,7 @@ export function RoutineIsland({ routine, width, cards = false, onClose, onPointe
                     <StepNumber n={index + 1} />
                     <Photo step={step} size={44} />
                     <p className="mt-1 text-[9.5px] font-bold tracking-[0.1em] uppercase" style={{ color: ROUTINE_DOT }}>{step.label}</p>
-                    <p className="break-words text-[11px] leading-[14px] font-semibold">{step.name}</p>
+                    <p className="break-words text-[11px] leading-[14px] font-semibold"><FicheLink name={step.name}>{step.name}</FicheLink></p>
                     <p className="mt-0.5 text-[11.5px] font-bold tabular-nums" style={{ color: GREEN }}>{step.sold ? "✓ Vendu" : (step.price ?? "—")}</p>
                   </div>
                 ))}
@@ -220,7 +221,7 @@ export function RoutineIsland({ routine, width, cards = false, onClose, onPointe
                     <Photo step={step} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[9.5px] font-bold tracking-[0.1em] uppercase" style={{ color: ROUTINE_DOT }}>{step.label}</span>
-                      <span className="block break-words text-[12.5px] font-semibold">{step.name}</span>
+                      <span className="block break-words text-[12.5px] font-semibold"><FicheLink name={step.name}>{step.name}</FicheLink></span>
                       {step.benefit && <span className="block break-words text-[10.5px]" style={{ color: MUTED }}>{step.benefit}</span>}
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">

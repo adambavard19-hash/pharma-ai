@@ -6,6 +6,9 @@ import type { IslandOutcome } from "@/core/island/banner-flow";
 import { MixIsland } from "@/components/island/mix-island";
 import { ISLAND_CSS } from "@/components/island/island-shell";
 import { AURORE_CSS } from "@/components/island/island-aurore";
+import { FicheSource } from "@/components/island/vidal-fiche";
+
+const ficheUrl = (name: string) => `/api/poste/fiche-vidal-essai?q=${encodeURIComponent(name)}`;
 
 /** Vente d'exemple (fondateur, 6 déc. 2026) : le Zolpidem de la photo de Donna, avec le bon produit. Prix et produits : exemples. */
 const ITEMS: IslandAdvice[] = [
@@ -82,6 +85,7 @@ export function LiveBanner({ opened }: { opened: boolean }) {
   const [open, setOpen] = useState(opened);
   const [outcomes, setOutcomes] = useState<(IslandOutcome | undefined)[]>([]);
   return (
+    <FicheSource.Provider value={ficheUrl}>
     <div data-ile-style="aurore" className="relative">
       <style>{`${ISLAND_CSS}\n${AURORE_CSS}`}</style>
       <MixIsland
@@ -97,5 +101,6 @@ export function LiveBanner({ opened }: { opened: boolean }) {
         onAnswer={(index, outcome) => setOutcomes((list) => Object.assign([...list], { [index]: outcome }))}
       />
     </div>
+    </FicheSource.Provider>
   );
 }
