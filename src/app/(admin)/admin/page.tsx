@@ -11,7 +11,8 @@ import { countSiteVisitors, type SiteVisitorCounts } from "@/server/services/sit
 import { countAppStats, type AppStats } from "@/server/services/app-installs";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { resolvePeriod } from "@/components/admin/filters";
-import { attentionHeadline, attentionTotal, formatLongDate } from "@/core/admin/metrics";
+import { attentionHeadline, attentionTotal, formatLongDate, isAttentionDismissed } from "@/core/admin/metrics";
+import { loadAttentionDismissed } from "@/server/services/admin/attention-dismissed";
 import { cn } from "@/lib/utils";
 import { AttentionBlock, attentionCards } from "./_cockpit/attention";
 import { TodayBlock } from "./_cockpit/today";
@@ -42,7 +43,7 @@ export default async function AdminCockpitPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const period = resolvePeriod(typeof params.periode === "string" ? params.periode : null);
 
-  const [admin, cockpit, supportToAnswer, stockToDecide, visitors, partners, forms, app] = await Promise.all([
+  const [admin, cockpit, supportToAnswer, stockToDecide, visitors, partners, forms, app, dismissed] = await Promise.all([
     prisma.platformAdmin.findUnique({ where: { id: session.admin.id }, select: { firstName: true } }),
     loadCockpit(period),
     countSupportToAnswer(),
@@ -51,12 +52,14 @@ export default async function AdminCockpitPage({ searchParams }: { searchParams:
     partnersOverview(),
     listRecentFormSubmissions(8),
     countAppStats().catch(() => null),
+    loadAttentionDismissed(),
   ]);
 
   const firstName = admin?.firstName.trim() || session.admin.fullName.split(" ")[0];
-  const cards = attentionCards(cockpit.attention, { supportToAnswer, stockToDecide });
-  const total = attentionTotal(cards);
-  const urgent = cards.some((card) => card.tone === "danger" && card.count > 0);
+  const cards = attentionCards(cockpit.attention, { supportToAnswer, stockToDecide }).map((card) => ({ ...card, dismissed: isAttentionDismissed(card, dismissed) }));
+  const shown = cards.filter((card) => !card.dismissed);
+  const total = attentionTotal(shown);
+  const urgent = shown.some((card) => card.tone === "danger" && card.count > 0);
 
   return (
     <>

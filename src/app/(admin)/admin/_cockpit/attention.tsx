@@ -5,8 +5,9 @@ import { orderAttention, type AttentionTone } from "@/core/admin/metrics";
 import type { AttentionCounts } from "@/server/services/admin/cockpit";
 import { cn } from "@/lib/utils";
 import { COCKPIT_LINKS } from "./links";
+import { DismissAttentionButton } from "./dismiss-attention";
 
-export type AttentionCardSpec = { key: string; count: number; title: string; description: string; href: string; tone: AttentionTone; icon: ReactNode };
+export type AttentionCardSpec = { key: string; count: number; title: string; description: string; href: string; tone: AttentionTone; icon: ReactNode; dismissed?: boolean };
 
 function plural(count: number, singular: string, pluralForm: string): string {
   return `${count} ${count > 1 ? pluralForm : singular}`;
@@ -58,8 +59,9 @@ const BUBBLE: Record<AttentionTone, string> = {
  * combien sont surveillés et à jour, et les nomme au clic. Un problème n'est jamais caché : il passe devant.
  */
 export function AttentionBlock({ cards }: { cards: AttentionCardSpec[] }) {
-  const open = cards.filter((card) => card.count > 0);
+  const open = cards.filter((card) => card.count > 0 && !card.dismissed);
   const quiet = cards.filter((card) => card.count === 0);
+  const binned = cards.filter((card) => card.count > 0 && card.dismissed);
   return (
     <section aria-labelledby="cockpit-a-traiter" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -80,8 +82,8 @@ export function AttentionBlock({ cards }: { cards: AttentionCardSpec[] }) {
       ) : (
         <ul className="divide-y divide-border-subtle overflow-hidden rounded-2xl bg-surface-card shadow-xs ring-1 ring-border-subtle">
           {open.map((card) => (
-            <li key={card.key}>
-              <Link href={card.href} className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none">
+            <li key={card.key} className="flex items-center gap-1 pr-2">
+              <Link href={card.href} className="group flex min-w-0 flex-1 items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none">
                 <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl text-[16px] font-semibold tabular-nums", BUBBLE[card.tone])}>{card.count}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[14.5px] leading-5 font-semibold text-text-primary">
@@ -94,9 +96,28 @@ export function AttentionBlock({ cards }: { cards: AttentionCardSpec[] }) {
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-text-tertiary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
+              <DismissAttentionButton cardKey={card.key} count={card.count} title={card.title} />
             </li>
           ))}
         </ul>
+      )}
+
+      {binned.length > 0 && (
+        <details className="group text-[12.5px] text-text-tertiary" data-attention-corbeille-liste="">
+          <summary className="cursor-pointer list-none rounded-md py-1 hover:text-text-secondary">
+            <span className="underline-offset-2 group-open:no-underline hover:underline">{plural(binned.length, "sujet dans la corbeille", "sujets dans la corbeille")} · revien{binned.length > 1 ? "nent" : "t"} à la prochaine demande</span>
+          </summary>
+          <ul className="mt-1.5 space-y-1">
+            {binned.map((card) => (
+              <li key={card.key} className="flex flex-wrap items-center gap-x-2">
+                <Link href={card.href} className="hover:text-text-secondary hover:underline">
+                  {card.title} ({card.count})
+                </Link>
+                <DismissAttentionButton cardKey={card.key} count={card.count} title={card.title} restore />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {quiet.length > 0 && open.length > 0 && (

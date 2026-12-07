@@ -355,6 +355,17 @@ export function attentionTotal(cards: { count: number }[]): number {
   return cards.reduce((sum, card) => sum + Math.max(0, card.count), 0);
 }
 
+/**
+ * La corbeille d'un sujet « À traiter » (fondateur, 7 déc. 2026 : « une petite corbeille pour supprimer la demande ») : le sujet
+ * est retiré tant que son nombre ne dépasse pas celui qu'il avait au moment du clic. Une nouvelle demande le fait revenir.
+ */
+export type AttentionDismissed = Record<string, number>;
+
+export function isAttentionDismissed(card: { key: string; count: number }, dismissed: AttentionDismissed): boolean {
+  const seen = dismissed[card.key];
+  return typeof seen === "number" && card.count > 0 && card.count <= seen;
+}
+
 export function attentionHeadline(total: number): string {
   if (total <= 0) return "Rien ne requiert votre attention";
   return total === 1 ? "1 action nécessite votre attention" : `${total} actions nécessitent votre attention`;

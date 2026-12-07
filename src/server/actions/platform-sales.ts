@@ -306,3 +306,16 @@ export async function dismissFormSubmissionAction(id: string): Promise<ActionRes
   revalidatePath("/admin");
   return ok(null, "Retiré de l'accueil. Le dossier reste dans la console.");
 }
+
+const ATTENTION_KEYS = ["paiements", "resiliations", "support", "contresigner", "signer", "relancer", "essais", "relances", "sans-reponse", "technique", "stocks", "inactives", "invitations"];
+
+/** La corbeille d'un sujet « À traiter » de l'accueil : retiré jusqu'à la prochaine nouvelle demande. Rien n'est effacé ailleurs. */
+export async function dismissAttentionAction(key: string, count: number | null): Promise<ActionResult<null>> {
+  const session = await requirePlatformSession();
+  if (!ATTENTION_KEYS.includes(key)) return fail("Sujet introuvable.");
+  if (count !== null && (!Number.isInteger(count) || count < 0 || count > 1_000_000)) return fail("Nombre invalide.");
+  const { setAttentionDismissed } = await import("@/server/services/admin/attention-dismissed");
+  await setAttentionDismissed(key, count, session.admin.id);
+  revalidatePath("/admin");
+  return ok(null, count === null ? "Remis dans « À traiter »." : "Retiré de l'accueil. Il revient à la prochaine nouvelle demande.");
+}
