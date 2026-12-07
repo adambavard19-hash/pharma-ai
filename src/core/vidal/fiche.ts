@@ -22,6 +22,8 @@ export type BannerFiche = {
   contraindications: string[];
   sideEffects: string[];
   baseDate: string | null;
+  /** VIDAL n'a pas trouvé le dosage du libellé : fiche de la même spécialité, à un autre dosage (la bannière le dit). */
+  otherDose?: boolean;
 };
 
 const MAX_LINES = 12;

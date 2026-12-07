@@ -66,7 +66,21 @@ export type CounterSheet = {
    * au même usage, avec prix, marge et stock du jour. Absent : aucune autre possibilité en stock.
    */
   alternatives?: CounterSheetAlternative[];
+  /**
+   * La situation reconnue sur TOUTE l'ordonnance (fondateur, 6 déc. 2026 : « relier les médicaments pour reconnaître la
+   * pathologie ») : « Infection ORL avec toux », d'après les médicaments cités. Portée par chaque conseil de la vente ; la
+   * bannière la montre une fois, en haut. Absente : aucune situation validée ne correspond.
+   */
+  situation?: CounterSheetSituation;
+  /** « Zolpidem » : VIDAL ne signale aucune interaction entre ce produit et ce médicament de l'ordonnance (vérifié). */
+  noInteraction?: string;
+  /** « 1 boîte pour les 7 jours » : la quantité pour toute la durée du traitement, quand durée et contenance sont connues. */
+  forTreatment?: string;
+  /** « 6 au 2 déc. » : le dernier stock connu et sa date, quand le fichier de stock est trop ancien pour être sûr. */
+  staleStock?: string;
 };
+
+export type CounterSheetSituation = { key: string; title: string; drugs: string[] };
 
 export type CounterSheetAlternative = { name: string; price?: string; margin?: string; stock?: string; quantity?: number };
 
@@ -172,7 +186,26 @@ export function readCounterSheet(raw: unknown): CounterSheet | null {
     ...askAndPitch(value),
     ...alternativesOf(value.alternatives),
     ...routineOf(value.routine),
+    ...situationOf(value.situation),
+    ...shortText("noInteraction", value.noInteraction, 80),
+    ...shortText("forTreatment", value.forTreatment, 80),
+    ...shortText("staleStock", value.staleStock, 40),
   };
+}
+
+function shortText<K extends string>(key: K, input: unknown, max: number): Partial<Record<K, string>> {
+  const text = boundText(input, max).text;
+  return text ? ({ [key]: text } as Partial<Record<K, string>>) : {};
+}
+
+/** La situation reconnue, la forme vérifiée, les textes bornés ; pas de clé quand il n'y en a pas. */
+function situationOf(input: unknown): { situation?: CounterSheetSituation } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const value = input as Record<string, unknown>;
+  const key = boundText(value.key, 80).text;
+  const title = boundText(value.title, 80).text;
+  const drugs = (Array.isArray(value.drugs) ? value.drugs : []).map((drug) => boundText(drug, 60).text).filter(Boolean).slice(0, 6);
+  return key && title ? { situation: { key, title, drugs } } : {};
 }
 
 function sideEffectsOf(input: unknown): { sideEffects?: string[] } {

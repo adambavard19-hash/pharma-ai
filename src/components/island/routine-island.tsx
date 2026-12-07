@@ -193,7 +193,7 @@ export function RoutineIsland({ routine, width, cards = false, onClose, onPointe
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold tracking-[0.14em] uppercase" style={{ color: ROUTINE_DOT }}>
-                  Routine{routine.drug ? ` · pour ${routine.drug}` : ""}
+                  Routine{routine.drug ? <> · pour <FicheLink name={routine.drug}>{routine.drug}</FicheLink></> : null}
                 </p>
                 <p className="text-[15px] leading-[19px] font-bold tracking-[-0.02em]">{routine.title}</p>
               </div>

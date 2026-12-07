@@ -177,6 +177,10 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
   };
   const alternatives = order.map((i, pos) => ({ i, pos })).filter(({ i }) => i !== index && item.drug && items[i].drug === item.drug);
   const heads = everyAdvice ? order : headsByBox(items, order, sold);
+  // Un conseil vendu (le logiciel de caisse le dit) descend en bas, grisé, coché : il laisse la place aux autres (6 déc. 2026).
+  const cardHeads = [...heads.filter((head) => !sold(head)), ...heads.filter((head) => sold(head))];
+  // La situation reconnue sur toute l'ordonnance (« Infection ORL avec toux ») : une fois, en haut de la bannière.
+  const situation = items.find((entry) => entry.sheet?.situation)?.sheet?.situation ?? null;
   // Une ligne du haut : la grande bannière s'ouvre (ou reste ouverte) sur ce conseil.
   const show = (head: number) => {
     setAt(Math.max(0, order.indexOf(head)));
@@ -352,9 +356,19 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
             <div className="crd-pad relative p-2">
               {reduceBar}
               <div data-ile-cartes="" className="rounded-[18px] bg-white p-1.5 shadow-[0_12px_32px_-18px_rgba(15,43,38,0.55)]" style={{ color: L.ink }}>
-                {heads.map((head, row) => {
+                {situation && (
+                  <div data-ile-situation="" className="mx-0.5 mb-1 rounded-xl px-2 py-1.5" style={{ background: "#F1EEFF" }}>
+                    <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] uppercase" style={{ color: "#6B4FD8" }}>Ordonnance reconnue</p>
+                    <p className="text-[12.5px] leading-[16px] font-bold">{situation.title}</p>
+                    {situation.drugs.length > 0 && <p className="text-[10.5px] leading-[14px] break-words" style={{ color: L.muted }}>{situation.drugs.join(" · ")}</p>}
+                  </div>
+                )}
+                {cardHeads.map((head, row) => {
                   const advice = items[head];
                   const active = open && head === index;
+                  const done = sold(head);
+                  // Deux conseils de suite pour le même médicament : un seul titre « POUR … » (6 déc. 2026).
+                  const sameDrug = row > 0 && Boolean(advice.drug) && items[cardHeads[row - 1]].drug === advice.drug;
                   return (
                     <div key={head} className={`crd-in${row > 0 ? " mt-1 border-t border-[#E3EBE8] pt-1" : ""}`} style={{ animationDelay: `${row * 90}ms` }}>
                       <button
@@ -368,17 +382,21 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                           if (active && onClose) onClose();
                           else show(head);
                         }}
-                        className={`flex w-full items-center gap-2 rounded-2xl px-1 py-1 text-left transition-colors ${active ? "bg-[#EAF6F0]" : "hover:bg-[#F3F7F5]"}`}
+                        className={`flex w-full items-center gap-2 rounded-2xl px-1 py-1 text-left transition-colors ${active ? "bg-[#EAF6F0]" : "hover:bg-[#F3F7F5]"}${done ? " opacity-50" : ""}`}
                       >
                         <CardPhoto src={advice.image} name={advice.name} />
                         <span className="min-w-0 flex-1">
                           {/* Le médicament de la vente en premier, en haut à gauche (fondateur, 6 déc. 2026 : « le médicament de base en
                               haut à gauche, c'est pas mal »). */}
-                          {advice.drug && <span data-ile-mix-pour="" className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {advice.drug}</span>}
+                          {advice.drug && !sameDrug && <span data-ile-mix-pour="" className="block text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {advice.drug}</span>}
                           {/* Le nom ENTIER, jamais coupé de « … », à côté de la coche « Vendu » (fondateur, 29 oct. puis 2 nov. 2026). */}
                           <span className="flex items-start gap-1.5 text-[13px] leading-[16px] font-bold">
-                            <span className="min-w-0 break-words">{advice.name}</span>
-                            {sold(head) && <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={3} style={{ color: L.green }} aria-label="Vendu" />}
+                            <span className="min-w-0 break-words">
+                              {advice.name}
+                              {/* Un petit ⚠ quand une précaution compte ; le texte se lit en ouvrant le conseil (6 déc. 2026). */}
+                              {!done && cautionOf(advice.sheet) && <span data-ile-mix-attention="" className="ml-1" style={{ color: "#B42318" }} title="Précaution : ouvrez le conseil">⚠</span>}
+                            </span>
+                            {done && <span className="mt-px inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold" style={{ color: L.green }}><Check className="size-3.5" strokeWidth={3} aria-hidden="true" />Vendu</span>}
                           </span>
                           <span data-ile-mix-repere="" className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold">
                             {/* Le prix et la marge sous le nom (2 nov. 2026) : le nom prend toute la largeur, la bannière reste basse. Le
@@ -782,6 +800,8 @@ function ScrollBody({ children }: { children: ReactNode }) {
 /** Le stock d'un conseil, en clair : « En stock · 29 », « Stock faible · 3 », « Rupture », « Stock à vérifier ». */
 function stockLabel(item: IslandAdvice): string {
   const count = item.quantity !== undefined ? ` · ${item.quantity}` : "";
+  // Fichier de stock trop ancien : le dernier chiffre connu et sa date (« 6 au 2 déc. »), plutôt que « Stock à vérifier » (6 déc. 2026).
+  if (item.stock === "UNKNOWN" && item.sheet?.staleStock) return item.sheet.staleStock;
   return item.stock === "IN_STOCK" ? `${T.inStock}${count}` : item.stock === "LOW_STOCK" ? `${T.lowStock}${count}` : item.stock === "OUT_OF_STOCK" ? "Rupture" : "Stock à vérifier";
 }
 
@@ -811,7 +831,7 @@ function Chip({ bg, fg, children }: { bg: string; fg: string; children: ReactNod
 
 /** 3. Questions : les deux questions ; la réponse touchée dit quoi faire, et parfois un produit plus précis du stock. */
 /** 2. Questions : deux questions, des réponses en pastilles ; la réponse touchée dit quoi proposer, parfois un produit plus précis. */
-function Ask({ item }: { item: IslandAdvice }) {
+function Ask({ item, onPropose }: { item: IslandAdvice; /** « Proposer celui-ci » : le produit de la réponse prend la place du conseil. */ onPropose?: (product: StockPick) => void }) {
   const ask = item.sheet?.ask ?? [];
   const answers = (item.sheet?.answers ?? []).filter((answer) => !sendsToDoctor(answer));
   const [picked, setPicked] = useState<Record<number, number>>({});
@@ -858,6 +878,11 @@ function Ask({ item }: { item: IslandAdvice }) {
                   <p data-pitch-product="" className="mt-1 flex flex-wrap items-center gap-x-2 font-semibold">
                     <FicheLink name={chosen.product.name} className="min-w-0 flex-1 break-words">{chosen.product.name}</FicheLink>
                     {chosen.product.price && <span className="tabular-nums" style={{ color: L.green }}>{chosen.product.price}</span>}
+                    {onPropose && (
+                      <button type="button" data-pitch-proposer="" onClick={() => onPropose(chosen.product!)} className="mt-0.5 basis-full rounded-md px-2 py-0.5 text-left text-[11px] font-bold text-white" style={{ background: L.green }}>
+                        Proposer celui-ci
+                      </button>
+                    )}
                     {chosen.product.margin && <span className="rounded px-1 text-[10px] font-bold tabular-nums" style={{ background: "#FFF5D6", color: "#9A6400" }}>Marge {chosen.product.margin}</span>}
                   </p>
                 )}
@@ -1015,6 +1040,9 @@ export function monogramOf(name: string): string {
   return (words.length > 1 ? `${words[0][0]}${words[1][0]}` : words[0].slice(0, 2)).toUpperCase();
 }
 
+/** Un produit du stock que le pharmacien met à la place du conseil (autre choix, ou produit d'une réponse). */
+type StockPick = { name: string; price?: string; stock?: string; quantity?: number };
+
 /** Une contre-indication qui apprend quelque chose : « allergie à l'un des composants » vaut pour tout produit, on ne l'affiche pas. */
 export function cautionOf(sheet: IslandAdvice["sheet"]): string | null {
   const line = (sheet?.contraindications ?? []).find((entry) => !/^(?:allergie|hypersensibilit[eé])\b.{0,40}\b(?:composants?|substances?|excipients?)\b/i.test(entry.text.trim()));
@@ -1035,13 +1063,13 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
   // « Autre choix en stock » (fondateur, 6 déc. 2026 : « quand on clique dessus, il faut qu'il se passe quelque chose ») : un clic
   // le met à la place du produit conseillé — nom, prix, stock — et le produit conseillé passe en « autre choix ». Un second clic
   // revient. Sa prise et ses précautions ne sont pas celles du produit conseillé : on renvoie à sa notice.
-  const [picked, setPicked] = useState<number | null>(null);
+  // Une réponse du patient peut aussi proposer un produit : « Proposer celui-ci » le met à la place, de la même façon (6 déc. 2026).
+  const [pick, setPick] = useState<StockPick | null>(null);
   const allOthers = item.sheet?.alternatives ?? [];
-  const pick = picked !== null ? allOthers[picked] : undefined;
   const shown: Pick<IslandAdvice, "name" | "price" | "stock" | "quantity" | "image"> = pick ? { name: pick.name, price: pick.price, stock: (pick.stock as IslandAdvice["stock"]) ?? "UNKNOWN", quantity: pick.quantity } : item;
-  const others: { name: string; price?: string; back?: boolean; at?: number }[] = pick
-    ? [{ name: item.name, price: item.price && item.stock !== "UNKNOWN" ? item.price : undefined, back: true }, ...allOthers.map((other, at) => ({ ...other, at })).filter((other) => other.at !== picked)]
-    : allOthers.map((other, at) => ({ name: other.name, price: other.price, at }));
+  const others: { product: StockPick; back?: boolean }[] = pick
+    ? [{ product: { name: item.name, price: item.price && item.stock !== "UNKNOWN" ? item.price : undefined }, back: true }, ...allOthers.filter((other) => other.name !== pick.name).map((product) => ({ product }))]
+    : allOthers.map((product) => ({ product }));
   const section = "text-[9.5px] font-bold tracking-[0.12em] uppercase";
   return (
     // « crd-light » : blanc et arrondi dès la première image — sur le poste, la fenêtre montrait un rond noir le temps
@@ -1061,7 +1089,7 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 </span>
               ) : null}
               <div className="min-w-0 flex-1">
-                {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour {item.drug}</p>}
+                {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour <FicheLink name={item.drug}>{item.drug}</FicheLink></p>}
                 {/* Le titre ouvre la fiche VIDAL complète (fondateur, 6 déc. 2026 : « quand tu cliques sur le titre du médicament »). */}
                 <p data-ile-mix-nom="" className="text-[13.5px] leading-[17px] font-bold break-words">
                   <FicheLink name={shown.name}>{shown.name}</FicheLink>
@@ -1073,7 +1101,10 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                     {stockLabel(shown as IslandAdvice)}
                   </span>
                 </p>
-                {pick && <p className="mt-0.5 text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa notice.</p>}
+                {pick && <p className="mt-0.5 text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa fiche.</p>}
+                {/* Vérifié par VIDAL, sinon rien (6 déc. 2026). */}
+                {!pick && item.sheet?.noInteraction && <p data-ile-mix-sans-interaction="" className="mt-1 inline-block rounded-full px-1.5 py-px text-[10.5px] font-semibold" style={{ background: "#E3F6EC", color: "#0B7A55" }}>✓ Sans interaction avec {item.sheet.noInteraction}</p>}
+                {!pick && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="mt-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
               </div>
               {onClose && (
                 <button type="button" onClick={onClose} aria-label="Revenir aux conseils" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0F2F2A]/8 text-[#0F2F2A] hover:bg-[#0F2F2A]/15">
@@ -1102,17 +1133,17 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
             {!pick && useful && (
               <div data-ile-mix-questions="">
                 <p className={`${section} mb-1`} style={{ color: L.green }}>Demandez au patient</p>
-                <Ask key={item.name} item={item} />
+                <Ask key={item.name} item={item} onPropose={(product) => setPick(product)} />
               </div>
             )}
             {(others.length > 0 || alternatives.length > 0) && (
               <div data-ile-mix-alternative="">
                 <p className={section} style={{ color: L.muted }}>{pick ? "Les autres choix" : "Autre choix en stock"}</p>
                 <div className="mt-1 space-y-1">
-                  {others.map((other) => (
-                    <button key={other.name} type="button" data-ile-mix-autre="" onClick={() => setPicked(other.back ? null : (other.at ?? null))} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
+                  {others.map(({ product: other, back }) => (
+                    <button key={other.name} type="button" data-ile-mix-autre="" onClick={() => setPick(back ? null : other)} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
                       <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">
-                        {other.back && <span className="block text-[9.5px] font-bold tracking-[0.08em] uppercase" style={{ color: L.green }}>Revenir au conseil</span>}
+                        {back && <span className="block text-[9.5px] font-bold tracking-[0.08em] uppercase" style={{ color: L.green }}>Revenir au conseil</span>}
                         {other.name}
                       </span>
                       {other.price && <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: L.green }}>{other.price}</span>}

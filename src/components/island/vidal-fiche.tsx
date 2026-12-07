@@ -76,6 +76,7 @@ export function FicheIsland({ name, width, onBack }: { name: string; width: numb
             </p>
             <p className="text-[13.5px] leading-[17px] font-bold break-words">{fiche?.name ?? name}</p>
             {fiche && <p className="text-[10.5px]" style={{ color: MUTED }}>{[fiche.kindLabel, fiche.laboratory].filter(Boolean).join(" · ")}</p>}
+            {fiche?.otherDose && <p className="mt-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: "#FFF1E0", color: "#B54708" }}>Dosage différent dans VIDAL : mêmes indications, vérifiez la posologie.</p>}
             {loaded.state === "loading" && (
               <p className="mt-2 flex items-center gap-1.5 text-[11.5px]" style={{ color: MUTED }}>
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Lecture de la fiche VIDAL…

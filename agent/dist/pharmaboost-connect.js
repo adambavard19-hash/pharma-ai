@@ -5700,8 +5700,24 @@ function readCounterSheet(raw) {
     ...sideEffectsOf(value.sideEffects),
     ...askAndPitch(value),
     ...alternativesOf(value.alternatives),
-    ...routineOf(value.routine)
+    ...routineOf(value.routine),
+    ...situationOf(value.situation),
+    ...shortText("noInteraction", value.noInteraction, 80),
+    ...shortText("forTreatment", value.forTreatment, 80),
+    ...shortText("staleStock", value.staleStock, 40)
   };
+}
+function shortText(key, input, max) {
+  const text = boundText(input, max).text;
+  return text ? { [key]: text } : {};
+}
+function situationOf(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const value = input;
+  const key = boundText(value.key, 80).text;
+  const title = boundText(value.title, 80).text;
+  const drugs = (Array.isArray(value.drugs) ? value.drugs : []).map((drug) => boundText(drug, 60).text).filter(Boolean).slice(0, 6);
+  return key && title ? { situation: { key, title, drugs } } : {};
 }
 function sideEffectsOf(input) {
   const effects = (Array.isArray(input) ? input : []).map((effect) => boundText(effect, COUNTER_SHEET_LIMITS.sideEffect).text).filter(Boolean).slice(0, COUNTER_SHEET_LIMITS.sideEffects);
@@ -6957,7 +6973,7 @@ function shouldGreet(state) {
 var import_node_fs12 = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path11 = require("node:path");
-var VERSION = "0.10.33";
+var VERSION = "0.10.34";
 var CONFIG_PATH = process.env.PHARMABOOST_CONNECT_CONFIG ?? (0, import_node_path11.join)(process.cwd(), "pharmaboost-connect.json");
 var LOG_PATH = (0, import_node_path11.join)((0, import_node_path11.dirname)(CONFIG_PATH), "pharmaboost-connect.log");
 var LOG_MAX_BYTES = 2 * 1024 * 1024;
