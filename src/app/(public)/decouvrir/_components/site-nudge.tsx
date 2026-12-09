@@ -53,7 +53,7 @@ export function SiteNudge() {
   const [step, setStep] = useState<"choix" | "suite" | "merci">("choix");
   const [profile, setProfile] = useState<NudgeProfile | null>(null);
   const [id, setId] = useState<string | null>(null);
-  const [form, setForm] = useState({ interest: "", message: "", name: "", email: "", phone: "", website: "" });
+  const [form, setForm] = useState({ interest: "", message: "", firstName: "", lastName: "", organisation: "", email: "", phone: "", website: "" });
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const shown = useRef(false);
@@ -124,7 +124,9 @@ export function SiteNudge() {
     if (!answerId) return setStep("merci");
     setSending(true);
     setError("");
-    const result = await sendNudgeDetailsAction({ id: answerId, ...form });
+    // Prénom, nom et pharmacie (fondateur, 9 déc. 2026) : réunis en une ligne pour l'équipe, « Camille Moreau · Pharmacie des Lilas ».
+    const name = [[form.firstName.trim(), form.lastName.trim()].filter(Boolean).join(" "), form.organisation.trim()].filter(Boolean).join(" · ");
+    const result = await sendNudgeDetailsAction({ id: answerId, interest: form.interest, message: form.message, name, email: form.email, phone: form.phone, website: form.website });
     setSending(false);
     if (!result.ok) return setError(result.error);
     setStep("merci");
@@ -177,11 +179,13 @@ export function SiteNudge() {
             <textarea value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} maxLength={600} rows={2} placeholder="Votre question ou votre message" className={`${field} h-auto py-2`} />
           )}
           <p className="pt-1 text-[12px] font-semibold text-text-secondary">Pour vous recontacter (facultatif)</p>
-          <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} maxLength={80} placeholder={profile === "PHARMACIEN" ? "Nom et pharmacie" : profile === "LABORATOIRE" ? "Nom et laboratoire" : "Votre nom"} className={field} />
           <div className="grid grid-cols-2 gap-1.5">
-            <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} maxLength={160} placeholder="E-mail" className={field} />
-            <input type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} maxLength={24} placeholder="Téléphone" className={field} />
+            <input value={form.firstName} onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))} maxLength={60} placeholder="Prénom" autoComplete="given-name" aria-label="Prénom" className={field} />
+            <input value={form.lastName} onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))} maxLength={60} placeholder="Nom" autoComplete="family-name" aria-label="Nom" className={field} />
           </div>
+          <input value={form.organisation} onChange={(e) => setForm((f) => ({ ...f, organisation: e.target.value }))} maxLength={70} placeholder={profile === "LABORATOIRE" ? "Nom du laboratoire" : profile === "PHARMACIEN" ? "Nom de la pharmacie" : "Pharmacie ou société"} autoComplete="organization" aria-label={profile === "LABORATOIRE" ? "Nom du laboratoire" : "Nom de la pharmacie"} className={field} />
+          <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} maxLength={160} placeholder="E-mail" autoComplete="email" aria-label="E-mail" className={field} />
+          <input type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} maxLength={24} placeholder="Téléphone" autoComplete="tel" aria-label="Téléphone" className={field} />
           <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} className="hidden" />
           {error && <p className="text-[12.5px] font-semibold text-danger-700">{error}</p>}
           <div className="flex items-center gap-2 pt-1">

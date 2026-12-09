@@ -49,7 +49,7 @@ export const nudgeDetailsSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/),
   interest: z.string().trim().max(80).optional().default(""),
   message: z.string().trim().max(600).optional().default(""),
-  name: z.string().trim().max(80).optional().default(""),
+  name: z.string().trim().max(200).optional().default(""),
   email: z.union([z.literal(""), z.string().trim().email("Adresse e-mail invalide.").max(160)]).optional().default(""),
   phone: z.union([z.literal(""), z.string().trim().regex(/^[+0-9 ().-]{6,24}$/, "Numéro invalide.")]).optional().default(""),
   website: z.string().max(0).optional().default(""),
