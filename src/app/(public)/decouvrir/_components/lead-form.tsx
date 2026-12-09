@@ -3,44 +3,32 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleHelp, ClipboardList, FileText, MessageCircleQuestion, PackageSearch, PanelTop, ScanLine, Trophy } from "lucide-react";
 import { submitSiteLeadAction } from "@/server/actions/site-leads";
 import { siteLeadSchema } from "@/core/site/lead-form";
 import { formatDemoSlot, type DemoDay } from "@/core/site/demo-slots";
 import { cn } from "@/lib/utils";
 import { Flow, type FlowErrors, type FlowStep } from "@/components/flow/flow";
-import { ChoiceCards, CountAnswer, LiveCard, LiveRow, LongTextAnswer, MultiCards, TextAnswer } from "@/components/flow/controls";
+import { ChoiceCards, CountAnswer, LiveCard, LiveRow, TextAnswer } from "@/components/flow/controls";
 import { EmailAnswer } from "@/components/flow/email-answer";
 
 const LGOS = ["LGPI (Pharmagest)", "Winpharma", "Smart Rx (Cegedim)", "Léo (Isipharm)", "Périphar", "Alliance+", "Pharmaland", "Autre logiciel"];
 /** « Aucun créneau ne me convient » : l'équipe rappelle pour en fixer un. */
 const CALL_ME = "__rappel";
 const slotLabel = (value: string) => (value === CALL_ME ? "À fixer ensemble (nous vous rappelons)" : value ? formatDemoSlot(new Date(value)) : null);
-const INTERESTS = [
-  { value: "banniere", label: "La bannière au comptoir", icon: <PanelTop className="size-[18px]" /> },
-  { value: "scan", label: "Le conseil au scan d'un produit", icon: <ScanLine className="size-[18px]" /> },
-  { value: "questions", label: "Les questions avant le conseil", icon: <CircleHelp className="size-[18px]" /> },
-  { value: "ordonnance", label: "L'analyse d'une ordonnance", icon: <FileText className="size-[18px]" /> },
-  { value: "stock", label: "Stock et marge", icon: <PackageSearch className="size-[18px]" /> },
-  { value: "equipe", label: "Mon équipe et les challenges", icon: <Trophy className="size-[18px]" /> },
-  { value: "sans-ordonnance", label: "La demande sans ordonnance", icon: <MessageCircleQuestion className="size-[18px]" /> },
-  { value: "plan", label: "Le plan conseil patient", icon: <ClipboardList className="size-[18px]" /> },
-];
-/**
- * Le message libre est plafonné pour que, toutes les priorités cochées, « Priorités : … » plus le message tiennent dans les
- * 1 000 caractères que le serveur accepte (siteLeadSchema) : le visiteur ne bute jamais sur une erreur qu'il ne voit pas venir.
- */
-const MESSAGE_MAX = 760;
-const interestLabel = (value: string) => INTERESTS.find((i) => i.value === value)?.label ?? value;
+/** Comment l'officine a connu PharmaBoost (fondateur, 9 déc. 2026). « Autre » ouvre un champ libre. */
+const SOURCES = ["Le site PharmaBoost", "PharmagoraPlus", "Instagram", "LinkedIn", "Autre"];
+const OTHER_SOURCE = "Autre";
 
 type Values = {
-  contactName: string;
+  firstName: string;
+  lastName: string;
   pharmacyName: string;
   city: string;
   lgo: string;
   postCount: string;
-  interests: string[];
-  message: string;
+  /** Comment l'officine nous a connus, et le texte libre quand c'est « Autre ». */
+  source: string;
+  sourceOther: string;
   /** L'instant ISO du créneau réservé, ou CALL_ME. */
   demoAt: string;
   email: string;
@@ -48,10 +36,12 @@ type Values = {
   website: string;
 };
 
-/** Les priorités cochées rejoignent le message : le serveur ne reçoit que du texte libre, comme avant. */
+const contactNameOf = (v: Values) => [v.firstName.trim(), v.lastName.trim()].filter(Boolean).join(" ");
+const sourceOf = (v: Values) => (v.source === OTHER_SOURCE ? (v.sourceOther.trim() ? `Autre : ${v.sourceOther.trim()}` : OTHER_SOURCE) : v.source);
+
+/** Comment ils nous ont connus rejoint le message : le serveur ne reçoit que du texte libre, comme avant. */
 function composeMessage(v: Values): string {
-  const priorities = v.interests.length ? `Priorités : ${v.interests.map(interestLabel).join(", ")}.` : "";
-  return [priorities, v.message.trim()].filter(Boolean).join("\n\n");
+  return v.source ? `Nous a connus par : ${sourceOf(v).slice(0, 200)}.` : "";
 }
 
 function toPayload(v: Values, salesRepCode = "") {
@@ -59,7 +49,7 @@ function toPayload(v: Values, salesRepCode = "") {
   return {
     kind: "DEMO" as const,
     pharmacyName: v.pharmacyName,
-    contactName: v.contactName,
+    contactName: contactNameOf(v),
     email: v.email,
     phone: v.phone,
     city: v.city,
@@ -74,19 +64,25 @@ function toPayload(v: Values, salesRepCode = "") {
   };
 }
 
-/** Les règles du serveur (siteLeadSchema), appliquées aux seuls champs de la question. */
+/** Les règles du serveur (siteLeadSchema), appliquées aux seuls champs de la question ; prénom, nom et téléphone sont obligatoires ici. */
 function validate(v: Values, fields: string[]): FlowErrors {
-  const parsed = siteLeadSchema.safeParse(toPayload(v));
-  if (parsed.success) return {};
   const errors: FlowErrors = {};
-  for (const issue of parsed.error.issues) {
-    const key = String(issue.path[0]);
-    if (fields.includes(key)) errors[key] ??= issue.path[0] === "postCount" ? "Indiquez un nombre entre 1 et 50." : issue.message;
+  if (fields.includes("firstName") && !v.firstName.trim()) errors.firstName = "Indiquez votre prénom.";
+  if (fields.includes("lastName") && !v.lastName.trim()) errors.lastName = "Indiquez votre nom.";
+  if (fields.includes("phone") && v.phone.replace(/\D/g, "").length < 9) errors.phone = "Indiquez votre numéro de téléphone.";
+  if (fields.includes("source") && !v.source) errors.source = "Choisissez une réponse.";
+  const parsed = siteLeadSchema.safeParse(toPayload(v));
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0]);
+      const field = key === "contactName" ? "lastName" : key;
+      if (fields.includes(field)) errors[field] ??= issue.path[0] === "postCount" ? "Indiquez un nombre entre 1 et 50." : issue.message;
+    }
   }
   return errors;
 }
 
-const firstName = (v: Values) => v.contactName.trim().split(/\s+/)[0] ?? "";
+const firstName = (v: Values) => v.firstName.trim();
 
 /**
  * La demande de démonstration, une question à la fois. Les coordonnées de
@@ -95,7 +91,7 @@ const firstName = (v: Values) => v.contactName.trim().split(/\s+/)[0] ?? "";
  */
 export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le lien d'un commercial (17 oct. 2026) : la demande lui est attribuée. */ salesRepCode?: string }) {
   const router = useRouter();
-  const initialValues = useMemo<Values>(() => ({ contactName: "", pharmacyName: "", city: "", lgo: "", postCount: "", interests: [], message: "", demoAt: "", email: "", phone: "", website: "" }), []);
+  const initialValues = useMemo<Values>(() => ({ firstName: "", lastName: "", pharmacyName: "", city: "", lgo: "", postCount: "", source: "", sourceOther: "", demoAt: "", email: "", phone: "", website: "" }), []);
 
   const steps = useMemo<FlowStep<Values>[]>(
     () => [
@@ -104,11 +100,16 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         section: "Vous",
         question: "Bonjour ! Comment vous appelez-vous ?",
         help: "Pour que la personne qui vous appelle sache à qui elle parle.",
-        fields: ["contactName"],
-        seconds: 6,
-        validate: (v) => validate(v, ["contactName"]),
-        render: ({ values, errors, set }) => <TextAnswer srLabel="Prénom et nom" value={values.contactName} onValueChange={(v) => set("contactName", v)} error={errors.contactName} placeholder="Prénom Nom" autoComplete="name" />,
-        recap: { label: "Nom", value: (v) => v.contactName.trim() || null },
+        fields: ["firstName", "lastName"],
+        seconds: 8,
+        validate: (v) => validate(v, ["firstName", "lastName"]),
+        render: ({ values, errors, set }) => (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextAnswer label="Prénom" value={values.firstName} onValueChange={(v) => set("firstName", v)} error={errors.firstName} placeholder="Prénom" autoComplete="given-name" />
+            <TextAnswer label="Nom" value={values.lastName} onValueChange={(v) => set("lastName", v)} error={errors.lastName} placeholder="Nom" autoComplete="family-name" />
+          </div>
+        ),
+        recap: { label: "Nom", value: (v) => contactNameOf(v) || null },
       },
       {
         id: "officine",
@@ -120,7 +121,7 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         render: ({ values, errors, set }) => (
           <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
             <TextAnswer label="Officine" value={values.pharmacyName} onValueChange={(v) => set("pharmacyName", v)} error={errors.pharmacyName} placeholder="Pharmacie du Centre" autoComplete="organization" />
-            <TextAnswer label="Ville" value={values.city} onValueChange={(v) => set("city", v)} error={errors.city} autoComplete="address-level2" hint={values.demoAt && values.demoAt !== CALL_ME ? "Nous vous appelons à ce numéro." : "Facultatif."} />
+            <TextAnswer label="Ville" value={values.city} onValueChange={(v) => set("city", v)} error={errors.city} autoComplete="address-level2" hint="Facultatif." />
           </div>
         ),
         recap: { label: "Officine", value: (v) => [v.pharmacyName.trim(), v.city.trim()].filter(Boolean).join(", ") || null },
@@ -148,22 +149,20 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         recap: { label: "Postes", value: (v) => v.postCount || null },
       },
       {
-        id: "priorites",
-        section: "Votre démo",
-        question: "Que voulez-vous voir en priorité ?",
-        help: "Plusieurs réponses possibles. Nous préparons la démonstration en conséquence.",
-        fields: ["interests", "message"],
-        optional: true,
-        isEmpty: (v) => v.interests.length === 0 && !v.message.trim(),
-        seconds: 12,
-        validate: (v) => validate(v, ["message"]),
-        render: ({ values, errors, set }) => (
-          <div className="space-y-5">
-            <MultiCards label="Priorités" options={INTERESTS} values={values.interests} onToggle={(value) => set("interests", values.interests.includes(value) ? values.interests.filter((i) => i !== value) : [...values.interests, value])} />
-            <LongTextAnswer srLabel="Autre chose" value={values.message} onValueChange={(v) => set("message", v)} error={errors.message} rows={3} maxLength={MESSAGE_MAX} placeholder="Autre chose ? Une question, un contexte particulier…" className="[&_textarea]:min-h-24" />
+        id: "connu",
+        section: "Vous",
+        question: "Comment avez-vous entendu parler de PharmaBoost ?",
+        fields: ["source", "sourceOther"],
+        seconds: 5,
+        validate: (v) => validate(v, ["source"]),
+        render: ({ values, errors, set, choose }) => (
+          <div className="space-y-4">
+            <ChoiceCards label="Comment nous avez-vous connus" options={SOURCES.map((source) => ({ value: source, label: source }))} value={values.source} onChoose={(v) => (v === OTHER_SOURCE ? set("source", v) : choose("source", v))} />
+            {values.source === OTHER_SOURCE && <TextAnswer label="Précisez" value={values.sourceOther} onValueChange={(v) => set("sourceOther", v)} placeholder="Un confrère, un salon, un article…" />}
+            {errors.source && <p className="text-[13px] text-danger-700">{errors.source}</p>}
           </div>
         ),
-        recap: { label: "Priorités", value: (v) => [v.interests.map(interestLabel).join(", "), v.message.trim()].filter(Boolean).join(" · ") || null },
+        recap: { label: "Nous a connus par", value: (v) => (v.source ? sourceOf(v) : null) },
       },
       {
         id: "creneau",
@@ -187,7 +186,7 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         render: ({ values, errors, set }) => (
           <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
             <EmailAnswer label="E-mail" value={values.email} onValueChange={(v) => set("email", v)} error={errors.email} placeholder="vous@officine.fr" />
-            <TextAnswer label="Téléphone" type="tel" value={values.phone} onValueChange={(v) => set("phone", v)} error={errors.phone} autoComplete="tel" placeholder="06 …" hint={values.demoAt && values.demoAt !== CALL_ME ? "Nous vous appelons à ce numéro." : "Facultatif."} />
+            <TextAnswer label="Téléphone" type="tel" value={values.phone} onValueChange={(v) => set("phone", v)} error={errors.phone} autoComplete="tel" placeholder="06 …" hint="Nous vous appelons à ce numéro." />
           </div>
         ),
         recap: { label: "Contact", value: (v) => [v.email.trim(), v.phone.trim()].filter(Boolean).join(" · ") || null },
@@ -229,22 +228,11 @@ function DemoAside({ values }: { values: Values }) {
   return (
     <LiveCard title="Votre démo" footer="Un appel de 20 minutes, sur votre poste de comptoir. Confirmé aussitôt par e-mail.">
       <div className="divide-y divide-border-subtle/70">
-        <LiveRow label="Avec" value={values.contactName.trim()} />
+        <LiveRow label="Avec" value={contactNameOf(values)} />
         <LiveRow label="Officine" value={[values.pharmacyName.trim(), values.city.trim()].filter(Boolean).join(", ")} />
         <LiveRow label="Logiciel" value={values.lgo} />
         <LiveRow label="Postes de comptoir" value={values.postCount} />
-        <LiveRow
-          label="À voir en priorité"
-          value={
-            values.interests.length ? (
-              <ul className="mt-0.5 space-y-0.5">
-                {values.interests.map((i) => (
-                  <li key={i}>{interestLabel(i)}</li>
-                ))}
-              </ul>
-            ) : null
-          }
-        />
+        <LiveRow label="Nous a connus par" value={values.source ? sourceOf(values) : ""} />
         <LiveRow label="Créneau" value={slotLabel(values.demoAt)} />
       </div>
     </LiveCard>
