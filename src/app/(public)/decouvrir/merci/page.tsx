@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { formatDemoSlot } from "@/core/site/demo-slots";
+import { PRESENTATION_VIDEO_POSTER, PRESENTATION_VIDEO_SRC } from "@/core/platform/presentation-video";
+import { AutoVideo } from "../_components/auto-video";
 
 export const metadata: Metadata = { title: "Demande reçue", robots: { index: false, follow: false } };
 
@@ -71,6 +73,15 @@ export default async function ThanksPage({ searchParams }: { searchParams: Promi
           </li>
         ))}
       </ol>
+
+      {/* En attendant la démo, la vidéo de présentation (fondateur, 9 déc. 2026). Un clic la lance, avec le son. */}
+      {type !== "abonnement" && (
+        <section className="mt-12" aria-labelledby="merci-video">
+          <h2 id="merci-video" className="font-mono text-[11.5px] tracking-[0.14em] text-text-tertiary uppercase">En attendant votre démo</h2>
+          <p className="mt-2 text-[16px] leading-6 font-semibold text-text-primary">PharmaBoost en 2 minutes, au comptoir.</p>
+          <AutoVideo src={PRESENTATION_VIDEO_SRC} poster={PRESENTATION_VIDEO_POSTER} className="mt-4 max-w-none" frameClassName="rounded-2xl" />
+        </section>
+      )}
 
       <Link href="/decouvrir" className="mt-10 inline-flex h-11 items-center rounded-xl border border-border-default px-5 text-[14.5px] font-medium text-text-primary hover:bg-surface-sunken">Retour au site</Link>
     </div>
