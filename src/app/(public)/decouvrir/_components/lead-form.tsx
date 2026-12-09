@@ -71,6 +71,7 @@ function validate(v: Values, fields: string[]): FlowErrors {
   if (fields.includes("lastName") && !v.lastName.trim()) errors.lastName = "Indiquez votre nom.";
   if (fields.includes("phone") && v.phone.replace(/\D/g, "").length < 9) errors.phone = "Indiquez votre numéro de téléphone.";
   if (fields.includes("source") && !v.source) errors.source = "Choisissez une réponse.";
+  if (fields.includes("city") && !v.city.trim()) errors.city = "Indiquez la ville de l'officine.";
   const parsed = siteLeadSchema.safeParse(toPayload(v));
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -112,6 +113,22 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         recap: { label: "Nom", value: (v) => contactNameOf(v) || null },
       },
       {
+        id: "contact",
+        section: "Vous",
+        question: (v) => (firstName(v) ? `Où pouvons-nous vous joindre, ${firstName(v)} ?` : "Où pouvons-nous vous joindre ?"),
+        help: "La confirmation de votre démo part aussitôt à cette adresse.",
+        fields: ["email", "phone"],
+        seconds: 12,
+        validate: (v) => validate(v, ["email", "phone"]),
+        render: ({ values, errors, set }) => (
+          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
+            <EmailAnswer label="E-mail" value={values.email} onValueChange={(v) => set("email", v)} error={errors.email} placeholder="vous@officine.fr" />
+            <TextAnswer label="Téléphone" type="tel" value={values.phone} onValueChange={(v) => set("phone", v)} error={errors.phone} autoComplete="tel" placeholder="06 …" hint="Nous vous appelons à ce numéro." />
+          </div>
+        ),
+        recap: { label: "Contact", value: (v) => [v.email.trim(), v.phone.trim()].filter(Boolean).join(" · ") || null },
+      },
+      {
         id: "officine",
         section: "Votre officine",
         question: (v) => (firstName(v) ? `Merci ${firstName(v)}. Dans quelle officine exercez-vous ?` : "Dans quelle officine exercez-vous ?"),
@@ -121,7 +138,7 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         render: ({ values, errors, set }) => (
           <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
             <TextAnswer label="Officine" value={values.pharmacyName} onValueChange={(v) => set("pharmacyName", v)} error={errors.pharmacyName} placeholder="Pharmacie du Centre" autoComplete="organization" />
-            <TextAnswer label="Ville" value={values.city} onValueChange={(v) => set("city", v)} error={errors.city} autoComplete="address-level2" hint="Facultatif." />
+            <TextAnswer label="Ville" value={values.city} onValueChange={(v) => set("city", v)} error={errors.city} autoComplete="address-level2" />
           </div>
         ),
         recap: { label: "Officine", value: (v) => [v.pharmacyName.trim(), v.city.trim()].filter(Boolean).join(", ") || null },
@@ -175,22 +192,6 @@ export function LeadForm({ days, salesRepCode = "" }: { days: DemoDay[]; /** Le 
         render: ({ values, errors, set, choose }) => <DemoSlotPicker days={days} value={values.demoAt} error={errors.demoAt} onPick={(at) => set("demoAt", at)} onCallMe={() => choose("demoAt", CALL_ME)} />,
         recap: { label: "Créneau", value: (v) => slotLabel(v.demoAt) },
       },
-      {
-        id: "contact",
-        section: "Vous",
-        question: (v) => (firstName(v) ? `Où pouvons-nous vous joindre, ${firstName(v)} ?` : "Où pouvons-nous vous joindre ?"),
-        help: "Un accusé de réception part aussitôt à cette adresse.",
-        fields: ["email", "phone"],
-        seconds: 12,
-        validate: (v) => validate(v, ["email", "phone"]),
-        render: ({ values, errors, set }) => (
-          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
-            <EmailAnswer label="E-mail" value={values.email} onValueChange={(v) => set("email", v)} error={errors.email} placeholder="vous@officine.fr" />
-            <TextAnswer label="Téléphone" type="tel" value={values.phone} onValueChange={(v) => set("phone", v)} error={errors.phone} autoComplete="tel" placeholder="06 …" hint="Nous vous appelons à ce numéro." />
-          </div>
-        ),
-        recap: { label: "Contact", value: (v) => [v.email.trim(), v.phone.trim()].filter(Boolean).join(" · ") || null },
-      },
     ],
     [days],
   );
@@ -229,6 +230,7 @@ function DemoAside({ values }: { values: Values }) {
     <LiveCard title="Votre démo" footer="Un appel de 20 minutes, sur votre poste de comptoir. Confirmé aussitôt par e-mail.">
       <div className="divide-y divide-border-subtle/70">
         <LiveRow label="Avec" value={contactNameOf(values)} />
+        <LiveRow label="Contact" value={[values.email.trim(), values.phone.trim()].filter(Boolean).join(" · ")} />
         <LiveRow label="Officine" value={[values.pharmacyName.trim(), values.city.trim()].filter(Boolean).join(", ")} />
         <LiveRow label="Logiciel" value={values.lgo} />
         <LiveRow label="Postes de comptoir" value={values.postCount} />
