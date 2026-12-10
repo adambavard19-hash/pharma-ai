@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { ATTACH_TARGET, euros, percent, type SalesReport } from "./sales-report";
+import { ATTACH_TARGET, euros, percent, type ClosedSale, type ProposalStatus, type SalesReport } from "./sales-report";
+import { saleTitle } from "./sale-title";
 
 /**
  * Le rapport PDF de performance du comptoir : la preuve, imprimable et transmissible, de ce que PharmaBoost apporte à une
@@ -28,7 +29,7 @@ function safe(text: string): string {
 
 const fmtDate = (date: Date, timeZone: string, style: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { timeZone, ...style }).format(date);
 
-export async function renderSalesReportPdf(input: { pharmacyName: string; report: SalesReport; generatedAt: Date; timeZone: string; /** false : aucun montant, pour un membre de l'équipe (fondateur, 4 nov. 2026). */ money?: boolean }): Promise<Uint8Array> {
+export async function renderSalesReportPdf(input: { pharmacyName: string; report: SalesReport; generatedAt: Date; timeZone: string; /** Les ventes une par une, pour le « Détail des ventes » : tout ce qui a été proposé (fondateur, 10 déc. 2026). */ details?: ClosedSale[]; /** false : aucun montant, pour un membre de l'équipe (fondateur, 4 nov. 2026). */ money?: boolean }): Promise<Uint8Array> {
   const { report, timeZone } = input;
   const money = input.money !== false;
   const pdf = await PDFDocument.create();
@@ -173,6 +174,55 @@ export async function renderSalesReportPdf(input: { pharmacyName: string; report
       right(`${product.sold} vendu${product.sold > 1 ? "s" : ""}`, M + width - 90, y, 9, regular, GREY);
       if (money) right(euros(product.revenueCents), M + width, y, 9, bold);
       y -= 13;
+    }
+  }
+
+  // Détail des ventes : chaque vente, et tout ce qui y a été proposé (conseils, associations, routines), vendu ou non.
+  const details = input.details ?? [];
+  if (details.length > 0) {
+    page = pdf.addPage(A4);
+    y = A4[1] - M;
+    text("Détail des ventes", M, y, 13, bold);
+    y -= 14;
+    text("Tout ce qui a été proposé au comptoir, vente par vente. V = vendu, X = non vendu, - = sans réponse.", M, y, 8, regular, GREY);
+    y -= 20;
+    const VIOLET = rgb(109 / 255, 40 / 255, 217 / 255);
+    const mark = (status: ProposalStatus) => (status === "SOLD" ? "V" : status === "NOT_SOLD" ? "X" : "-");
+    const markColor = (status: ProposalStatus) => (status === "SOLD" ? GREEN : GREY);
+    const cut = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
+    for (const sale of details) {
+      const advice = sale.proposals?.advice ?? [];
+      const routines = sale.proposals?.routines ?? [];
+      const rows = advice.length + routines.reduce((sum, routine) => sum + 1 + routine.steps.length, 0);
+      ensure(34 + Math.min(rows, 8) * 12);
+      page.drawLine({ start: { x: M, y: y + 10 }, end: { x: M + width, y: y + 10 }, thickness: 0.5, color: LINE });
+      text(`${saleTitle(sale.reference)} - ${fmtDate(sale.closedAt, timeZone, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} - ${sale.who}`, M, y, 9, bold);
+      if (sale.emailSent) right("Bilan envoyé", M + width, y, 8, regular, GREY);
+      y -= 12;
+      text(cut(`Boîtes : ${sale.boxes.length ? sale.boxes.join(" · ") : "-"}`, 120), M, y, 8, regular, GREY);
+      y -= 12;
+      if (rows === 0) {
+        text("Aucun conseil proposé", M + 10, y, 8.5, regular, GREY);
+        y -= 12;
+      }
+      for (const item of advice) {
+        ensure(14);
+        text(mark(item.status), M + 10, y, 8.5, bold, markColor(item.status));
+        text(cut(`${item.name}${item.kind === "ASSOCIATION" ? " (association)" : ""}${item.forDrug ? ` - pour ${item.forDrug}` : ""}`, 105), M + 24, y, 8.5);
+        y -= 12;
+      }
+      for (const routine of routines) {
+        ensure(14);
+        text(cut(`Routine : ${routine.title}${routine.forDrug ? ` - pour ${routine.forDrug}` : ""}`, 105), M + 10, y, 8.5, bold, VIOLET);
+        y -= 12;
+        for (const step of routine.steps) {
+          ensure(14);
+          text(mark(step.status), M + 18, y, 8.5, bold, markColor(step.status));
+          text(cut(step.name, 100), M + 32, y, 8.5);
+          y -= 12;
+        }
+      }
+      y -= 8;
     }
   }
 

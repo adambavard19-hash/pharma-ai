@@ -3,7 +3,7 @@ import { prisma } from "@/server/db/client";
 import { listMembers } from "@/server/services/comptoirs";
 import { COUNTER_DECLARED } from "@/server/services/counter-window";
 import { unitMarginHt } from "@/core/catalog/margin";
-import { buildSalesReport, reportWindow, type ClosedSale, type SalesReport, type SalesReportPeriod, type ReportRange } from "@/core/counter/sales-report";
+import { buildSalesReport, reportWindow, type ClosedSale, type ProposalStatus, type SaleProposals, type SalesReport, type SalesReportPeriod, type ReportRange } from "@/core/counter/sales-report";
 import { TIME_ZONE } from "@/config/constants";
 
 /**
@@ -33,22 +33,51 @@ export async function loadClosedSales(input: { pharmacyId: string; from: Date; t
     },
   });
   if (followUps.length === 0) return [];
-  const [members, soldRecs] = await Promise.all([
+  const [members, recs] = await Promise.all([
     listMembers(input.pharmacyId),
     prisma.recommendation.findMany({
-      where: { pharmacyId: input.pharmacyId, prescriptionId: { in: followUps.map((followUp) => followUp.prescriptionId) }, status: "PURCHASED", outcomeSource: COUNTER_DECLARED },
+      // Tout ce qui a été montré au comptoir puis tranché : vendu, non vendu, sans réponse (comme loadAdviceRows).
+      where: { pharmacyId: input.pharmacyId, prescriptionId: { in: followUps.map((followUp) => followUp.prescriptionId) }, status: { in: ["PURCHASED", "DECLINED", "IGNORED"] } },
+      orderBy: { totalScore: "desc" },
       select: {
         prescriptionId: true,
+        status: true,
+        outcomeSource: true,
         unitPriceCents: true,
         quantity: true,
+        routine: true,
+        opportunity: { select: { triggeredLineIds: true, ruleKey: true } },
         product: { select: { name: true, salePriceCents: true, purchasePriceCents: true, vatRate: true } },
         presentation: { select: { priceCents: true, specialty: { select: { name: true } } } },
+        prescription: { select: { lines: { select: { id: true, drugName: true } } } },
       },
     }),
   ]);
   const names = new Map(members.map((member) => [member.id, member.name]));
+  const clean = (name: string | null | undefined) => (name ?? "").replace(/,.*$/, "").trim();
+  const proposalsBySale = new Map<string, SaleProposals>();
+  for (const rec of recs) {
+    const lineName = new Map(rec.prescription.lines.map((line) => [line.id, clean(line.drugName)]));
+    const forDrug = (rec.opportunity?.triggeredLineIds ?? []).map((id) => lineName.get(id)).find(Boolean) ?? null;
+    const name = clean(rec.product?.name ?? rec.presentation?.specialty.name) || "Produit";
+    const status: ProposalStatus = rec.status === "PURCHASED" ? "SOLD" : rec.status === "DECLINED" ? "NOT_SOLD" : "NONE";
+    const entry = proposalsBySale.get(rec.prescriptionId) ?? { advice: [], routines: [] };
+    const routine = rec.routine as { title?: string; stepIndex?: number } | null;
+    if (routine && typeof routine === "object" && routine.title) {
+      const existing = entry.routines.find((r) => r.title === routine.title);
+      const step = { name, status, order: routine.stepIndex ?? 99 };
+      if (existing) existing.steps.push(step);
+      else entry.routines.push({ title: routine.title, forDrug, steps: [step] });
+    } else {
+      entry.advice.push({ kind: rec.opportunity?.ruleKey?.startsWith("association:") ? "ASSOCIATION" : "CONSEIL", name, forDrug, status });
+    }
+    proposalsBySale.set(rec.prescriptionId, entry);
+  }
+  // Les produits d'une routine dans l'ordre de ses étapes (nettoyer, hydrater, protéger).
+  for (const entry of proposalsBySale.values()) for (const routine of entry.routines) routine.steps.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   const soldBySale = new Map<string, ClosedSale["soldItems"]>();
-  for (const rec of soldRecs) {
+  for (const rec of recs) {
+    if (rec.status !== "PURCHASED" || rec.outcomeSource !== COUNTER_DECLARED) continue;
     const unit = rec.unitPriceCents > 0 ? rec.unitPriceCents : (rec.product?.salePriceCents ?? rec.presentation?.priceCents ?? 0);
     const quantity = Math.max(1, rec.quantity);
     const margin = rec.product ? unitMarginHt({ salePriceCents: unit, purchasePriceCents: rec.product.purchasePriceCents, vatRate: rec.product.vatRate }) : null;
@@ -71,6 +100,7 @@ export async function loadClosedSales(input: { pharmacyId: string; from: Date; t
     unanswered: followUp.unansweredCount,
     soldItems: soldBySale.get(followUp.prescriptionId) ?? [],
     emailSent: followUp.reportStatus === "SENT",
+    proposals: proposalsBySale.get(followUp.prescriptionId),
   }));
 }
 

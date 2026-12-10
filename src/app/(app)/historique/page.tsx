@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { SaleProposalsCell } from "./sale-proposals";
 import { requirePermission } from "@/server/auth/session";
 import { PERMISSIONS } from "@/server/rbac/permissions";
 import { loadClosedSales } from "@/server/services/counter-history";
@@ -11,7 +11,6 @@ import { TIME_ZONE } from "@/config/constants";
 import { PageHeader } from "@/components/ui/page";
 import { SectionTabs } from "@/components/app/section-tabs";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/feedback";
 import { CounterSalesReport } from "@/components/performance/counter-sales-report";
 
@@ -113,15 +112,14 @@ export default async function HistoriquePage({ searchParams }: { searchParams: P
           <EmptyState title={filtered ? "Aucune vente ne correspond" : "Aucune vente terminée sur la période"} description={filtered ? "Changez le jour, la plage d'heures ou le numéro." : "Chaque « Vente terminée » au poste du comptoir apparaîtra ici, avec ses conseils."} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-[13px]">
+            <table className="w-full min-w-[900px] text-left text-[13px]">
               <thead className="border-b border-border-subtle text-[11.5px] font-semibold tracking-wide text-text-tertiary uppercase">
                 <tr>
                   <th className="px-4 py-3">Vente</th>
                   <th className="px-4 py-3">Fin de la vente</th>
                   <th className="px-4 py-3">Par</th>
                   <th className="px-4 py-3">Boîtes scannées</th>
-                  <th className="px-4 py-3">Conseils</th>
-                  <th className="px-4 py-3">Vendus</th>
+                  <th className="px-4 py-3">Conseils proposés</th>
                   {everyone && <th className="px-4 py-3 text-right">CA ajouté</th>}
                 </tr>
               </thead>
@@ -142,27 +140,8 @@ export default async function HistoriquePage({ searchParams }: { searchParams: P
                           {sale.boxes.length ? sale.boxes.join(" · ") : "—"}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                        {sale.proposed} proposé{sale.proposed > 1 ? "s" : ""}
-                        {sale.notSold > 0 && <span className="block text-[12px]">{sale.notSold} non vendu{sale.notSold > 1 ? "s" : ""}</span>}
-                      </td>
-                      <td className="max-w-[280px] px-4 py-3">
-                        {sale.soldItems.length === 0 ? (
-                          <span className="text-text-tertiary">—</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {sale.soldItems.map((item, index) => (
-                              <Badge key={`${item.name}-${index}`} tone="success">
-                                {item.name}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                        {sale.emailSent && (
-                          <span className="mt-1 flex items-center gap-1 text-[11.5px] text-text-tertiary">
-                            <Mail className="size-3" aria-hidden="true" /> Bilan envoyé au patient
-                          </span>
-                        )}
+                      <td className="min-w-[320px] px-4 py-3">
+                        <SaleProposalsCell sale={sale} />
                       </td>
                       {everyone && <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-text-primary tabular-nums">{revenue > 0 ? euros(revenue) : "—"}</td>}
                     </tr>

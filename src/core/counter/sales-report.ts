@@ -21,6 +21,16 @@ export type ClosedSale = {
   /** Les conseils vendus : nom et prix de vente TTC (centimes). */
   soldItems: { name: string; priceCents: number; marginCents: number | null }[];
   emailSent: boolean;
+  /** Tout ce qui a été proposé au comptoir, vendu ou non : conseils, associations, routines (fondateur, 10 déc. 2026). */
+  proposals?: SaleProposals;
+};
+
+export type ProposalStatus = "SOLD" | "NOT_SOLD" | "NONE";
+export type SaleProposals = {
+  /** Les conseils et les associations, avec le médicament qui les a appelés quand on le sait. */
+  advice: { kind: "CONSEIL" | "ASSOCIATION"; name: string; forDrug: string | null; status: ProposalStatus }[];
+  /** Les routines, une par titre, avec leurs produits. */
+  routines: { title: string; forDrug: string | null; steps: { name: string; status: ProposalStatus; /** Le rang de l'étape, pour l'ordre. */ order?: number }[] }[];
 };
 
 export type SalesReportPeriod = "day" | "week" | "month";

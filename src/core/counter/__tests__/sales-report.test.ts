@@ -68,6 +68,24 @@ describe("le PDF du rapport", () => {
     expect(empty.length).toBeGreaterThan(1000);
   });
 
+  it("le détail des ventes : chaque conseil, association et routine proposés, sur autant de pages qu'il faut", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const { renderSalesReportPdf } = await import("../sales-report-pdf");
+    const details = Array.from({ length: 80 }, (_, index) => ({
+      ...sale({ at: "2026-10-15T07:30:00Z", sold: 1 }),
+      id: `v${index}`,
+      reference: `V-${index}`,
+      proposals: {
+        advice: [{ kind: "CONSEIL" as const, name: "Lactibiane ATB", forDrug: "Amoxicilline", status: "SOLD" as const }, { kind: "ASSOCIATION" as const, name: "Bion 3", forDrug: null, status: "NOT_SOLD" as const }],
+        routines: [{ title: "Peau sèche sous isotrétinoïne", forDrug: "Curacné", steps: [{ name: "Cicaplast Baume B5+", status: "NONE" as const }] }],
+      },
+    }));
+    const report = buildSalesReport({ period: "month", sales: details, now: NOW, timeZone: TZ });
+    const without = await PDFDocument.load(await renderSalesReportPdf({ pharmacyName: "Officine", report, generatedAt: NOW, timeZone: TZ }));
+    const withDetails = await PDFDocument.load(await renderSalesReportPdf({ pharmacyName: "Officine", report, details, generatedAt: NOW, timeZone: TZ }));
+    expect(withDetails.getPageCount()).toBeGreaterThan(without.getPageCount() + 3);
+  });
+
   it("le PDF « toutes les pharmacies » de la console : un vrai PDF, avec ou sans pharmacie", async () => {
     const { renderPharmaciesReportPdf } = await import("../pharmacies-report-pdf");
     const report = buildSalesReport({ period: "month", sales: [sale({ at: "2026-10-15T07:30:00Z", sold: 1, soldItems: [{ name: "Flore", priceCents: 1490, marginCents: null }] })], now: NOW, timeZone: TZ });
