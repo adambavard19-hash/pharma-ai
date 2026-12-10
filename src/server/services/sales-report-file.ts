@@ -11,7 +11,7 @@ export async function salesReportPdfFile(pharmacyId: string, period: SalesReport
   if (!pharmacy) return null;
   // Une période de la console (« 2026-10-16 », « mois-en-cours »…) ou une des trois périodes historiques.
   const range = resolveReportRange(typeof period === "string" ? (SALES_REPORT_PERIODS.find((entry) => entry.key === period)?.param ?? "semaine") : period.param, now, TIME_ZONE);
-  const sales = await loadClosedSales({ pharmacyId, from: range.from, to: range.to, onlyFor: options.onlyFor });
+  const sales = await loadClosedSales({ pharmacyId, from: range.from, to: range.to, onlyFor: options.onlyFor, withProposals: true });
   const report = buildSalesReport({ range, sales, now, timeZone: TIME_ZONE });
   // Le PDF d'un membre de l'équipe ne montre aucun montant (fondateur, 4 nov. 2026) ; celui du titulaire, tout.
   const bytes = await renderSalesReportPdf({ pharmacyName: options.person ? `${pharmacy.name} · ${options.person}` : pharmacy.name, report, details: sales, generatedAt: now, timeZone: TIME_ZONE, money: !options.onlyFor });

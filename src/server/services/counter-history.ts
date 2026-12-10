@@ -11,7 +11,7 @@ import { TIME_ZONE } from "@/config/constants";
  * rapport de performance (titulaire et console) et le PDF qui en fait la preuve. Toujours borné à UNE officine. Aucune donnée
  * de patient : les boîtes scannées, les conseils, les montants.
  */
-export async function loadClosedSales(input: { pharmacyId: string; from: Date; to: Date; take?: number; /** Un membre de l'équipe : seulement SES ventes (les siennes, ou celles de ses comptoirs). */ onlyFor?: { userId: string; postIds: string[] } }): Promise<ClosedSale[]> {
+export async function loadClosedSales(input: { pharmacyId: string; from: Date; to: Date; take?: number; /** Tout ce qui a été proposé, vente par vente (Historique et PDF seulement : plus lourd à lire). */ withProposals?: boolean; /** Un membre de l'équipe : seulement SES ventes (les siennes, ou celles de ses comptoirs). */ onlyFor?: { userId: string; postIds: string[] } }): Promise<ClosedSale[]> {
   const followUps = await prisma.counterSaleFollowUp.findMany({
     where: {
       pharmacyId: input.pharmacyId,
@@ -37,7 +37,11 @@ export async function loadClosedSales(input: { pharmacyId: string; from: Date; t
     listMembers(input.pharmacyId),
     prisma.recommendation.findMany({
       // Tout ce qui a été montré au comptoir puis tranché : vendu, non vendu, sans réponse (comme loadAdviceRows).
-      where: { pharmacyId: input.pharmacyId, prescriptionId: { in: followUps.map((followUp) => followUp.prescriptionId) }, status: { in: ["PURCHASED", "DECLINED", "IGNORED"] } },
+      where: {
+        pharmacyId: input.pharmacyId,
+        prescriptionId: { in: followUps.map((followUp) => followUp.prescriptionId) },
+        ...(input.withProposals ? { status: { in: ["PURCHASED", "DECLINED", "IGNORED"] } } : { status: "PURCHASED", outcomeSource: COUNTER_DECLARED }),
+      },
       orderBy: { totalScore: "desc" },
       select: {
         prescriptionId: true,

@@ -47,8 +47,8 @@ export default async function HistoriquePage({ searchParams }: { searchParams: P
   const listFrom = day ? parisMidnight(new Date(`${day}T12:00:00Z`), TIME_ZONE) : number ? new Date(now.getTime() - 366 * 24 * 60 * 60 * 1000) : window.from;
   const listTo = day ? new Date(listFrom.getTime() + 24 * 60 * 60 * 1000 - 1) : now;
   const [periodSales, listed] = await Promise.all([
-    loadClosedSales({ pharmacyId: session.scope.pharmacyId, onlyFor, from: window.from, to: window.to }),
-    filtered ? loadClosedSales({ pharmacyId: session.scope.pharmacyId, onlyFor, from: listFrom, to: listTo }) : Promise.resolve(null),
+    loadClosedSales({ pharmacyId: session.scope.pharmacyId, onlyFor, from: window.from, to: window.to, withProposals: !filtered }),
+    filtered ? loadClosedSales({ pharmacyId: session.scope.pharmacyId, onlyFor, from: listFrom, to: listTo, withProposals: true }) : Promise.resolve(null),
   ]);
   const report = buildSalesReport({ period, sales: periodSales, now, timeZone: TIME_ZONE });
   const clock = new Intl.DateTimeFormat("fr-FR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

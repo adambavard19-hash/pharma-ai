@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Flame, Info, Medal, PackageSearch, Target, TrendingUp, Euro } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Flame, Info, Medal, PackageSearch, Target, Euro } from "lucide-react";
 import { requireSession } from "@/server/auth/session";
 import { PERMISSIONS } from "@/server/rbac/permissions";
 import { loadSoldCounter } from "@/server/services/sold-counter";
@@ -9,7 +9,7 @@ import { loadOverstockScreen } from "@/server/services/overstock";
 import { listLots } from "@/server/services/stock-lots";
 import { loadAssortment } from "@/server/services/assortment-gaps";
 import { buildOwnerAlerts, type OwnerAlertTone } from "@/core/pilotage/owner-alerts";
-import { euros, percent } from "@/core/counter/sales-report";
+import { ATTACH_TARGET, euros, percent } from "@/core/counter/sales-report";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page";
@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Vue d'ensemble" };
  * avance, les dates courtes les plus proches et les produits manquants. Chaque bloc mène à sa rubrique. Lecture seule.
  * Un membre de l'équipe n'a pas cette page : il est renvoyé vers ses résultats.
  */
-export default async function OwnerOverviewPage() {
+export default async function OwnerOverviewPage({ searchParams }: { searchParams: Promise<{ equipe?: string | string[] }> }) {
   const session = await requireSession();
   if (!session.permissions.has(PERMISSIONS.MANAGEMENT_MENU)) redirect("/pilotage");
   const now = new Date();
@@ -35,7 +35,12 @@ export default async function OwnerOverviewPage() {
     loadAssortment({ pharmacyId, userId }, 30, now),
   ]);
   const [today, , month] = counter.periods;
-  const team = [...counter.reports[2].byPerson].sort((a, b) => b.sold - a.sold || b.revenueCents - a.revenueCents);
+  const [todayReport, , monthReport] = counter.reports;
+  // L'équipe, aujourd'hui ou ce mois-ci (fondateur, 10 déc. 2026 : « il clique sur ses collaborateurs, il a accès à tout »).
+  const rawTeam = (await searchParams).equipe;
+  const teamPeriod = (Array.isArray(rawTeam) ? rawTeam[0] : rawTeam) === "mois" ? "mois" : "jour";
+  const teamReport = teamPeriod === "mois" ? monthReport : todayReport;
+  const team = [...teamReport.byPerson].sort((a, b) => b.sold - a.sold || b.revenueCents - a.revenueCents || b.sales - a.sales);
   const active = overstock.campaigns.filter((campaign) => campaign.isActive);
   const lots = shortDates.lots.filter((lot) => lot.level !== "OK").sort((a, b) => a.daysLeft - b.daysLeft);
 
@@ -84,35 +89,86 @@ export default async function OwnerOverviewPage() {
         )}
       </section>
 
-      {/* Les chiffres */}
+      {/* Les chiffres du jour, puis du mois */}
       <section aria-label="Les chiffres" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={<Target className="size-4" />} label="Taux de conseil aujourd'hui" value={today.share === null ? "—" : percent(today.share)} sub={today.share === null ? "Aucune vente terminée aujourd'hui" : `${today.withAdvice} client${today.withAdvice > 1 ? "s" : ""} sur ${today.sales}`} href="/pilotage" />
-        <Kpi icon={<Target className="size-4" />} label="Taux de conseil ce mois-ci" value={month.share === null ? "—" : percent(month.share)} sub={month.share === null ? "Aucune vente terminée ce mois-ci" : `${month.withAdvice} client${month.withAdvice > 1 ? "s" : ""} sur ${month.sales} · ${month.sold} conseil${month.sold > 1 ? "s" : ""} vendu${month.sold > 1 ? "s" : ""}`} href="/pilotage" />
-        <Kpi icon={<Euro className="size-4" />} label="Chiffre d'affaires ajouté ce mois-ci" value={month.revenue} sub="Grâce aux conseils vendus" href="/resultats" />
-        <Kpi icon={<TrendingUp className="size-4" />} label="Marge générée ce mois-ci (HT)" value={month.margin ?? "—"} sub="Sur les prix d'achat connus" href="/resultats" />
+        <Kpi icon={<Target className="size-4" />} label="Conseils vendus aujourd'hui" value={String(todayReport.sold)} sub={`sur ${todayReport.proposed} proposé${todayReport.proposed > 1 ? "s" : ""} · ${todayReport.sales} vente${todayReport.sales > 1 ? "s" : ""} terminée${todayReport.sales > 1 ? "s" : ""}`} href="/resultats?comptoir=jour" />
+        <Kpi icon={<Target className="size-4" />} label="Taux de conseil aujourd'hui" value={today.share === null ? "—" : percent(today.share)} sub={today.share === null ? `Aucune vente terminée aujourd'hui · objectif ${percent(ATTACH_TARGET)}` : `${today.withAdvice} client${today.withAdvice > 1 ? "s" : ""} sur ${today.sales} · objectif ${percent(ATTACH_TARGET)}`} tone={today.share === null ? undefined : today.share >= ATTACH_TARGET ? "good" : "low"} href="/historique?periode=jour" />
+        <Kpi icon={<Target className="size-4" />} label="Taux de conseil ce mois-ci" value={month.share === null ? "—" : percent(month.share)} sub={month.share === null ? "Aucune vente terminée ce mois-ci" : `${month.withAdvice} client${month.withAdvice > 1 ? "s" : ""} sur ${month.sales} · ${month.sold} conseil${month.sold > 1 ? "s" : ""} vendu${month.sold > 1 ? "s" : ""}`} tone={month.share === null ? undefined : month.share >= ATTACH_TARGET ? "good" : "low"} href="/pilotage" />
+        <Kpi icon={<Euro className="size-4" />} label="Ajouté ce mois-ci" value={month.revenue} sub={`${month.margin === "—" ? "marge inconnue" : `dont ${month.margin} de marge HT`} · ${monthReport.emailsSent} bilan${monthReport.emailsSent > 1 ? "s" : ""} envoyé${monthReport.emailsSent > 1 ? "s" : ""}`} href="/resultats?comptoir=mois" />
+      </section>
+
+      {/* L'équipe : chaque collaborateur, un clic montre tous ses conseils proposés */}
+      <section aria-labelledby="equipe" className={glass} data-equipe-vue="">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="equipe" className="text-[16px] font-semibold text-text-primary">Mon équipe {teamPeriod === "mois" ? "ce mois-ci" : "aujourd'hui"}</h2>
+            <p className="text-[12.5px] text-text-tertiary">Cliquez sur une personne pour voir tous ses conseils : proposés, vendus, non vendus, et chaque vente.</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {([["jour", "Aujourd'hui"], ["mois", "Ce mois-ci"]] as const).map(([key, label]) => (
+              <Link key={key} href={key === "jour" ? "/tableau-de-bord" : "/tableau-de-bord?equipe=mois"} scroll={false} aria-current={teamPeriod === key ? "true" : undefined} className={cn("h-8 rounded-full px-3 text-[12.5px] leading-8 font-semibold", teamPeriod === key ? "bg-brand-700 text-white" : "border border-border-default text-text-secondary hover:border-brand-300")}>
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+        {team.length === 0 ? (
+          <Empty>{teamPeriod === "mois" ? "Aucune vente terminée ce mois-ci." : "Aucune vente terminée aujourd'hui pour l'instant."}</Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[13.5px]">
+              <thead className="text-[11.5px] font-semibold tracking-wide text-text-tertiary uppercase">
+                <tr>
+                  <th className="py-2 pr-2">#</th>
+                  <th className="py-2 pr-3">Collaborateur</th>
+                  <th className="py-2 pr-3 text-right">Ventes</th>
+                  <th className="py-2 pr-3 text-right">Conseils vendus</th>
+                  <th className="py-2 pr-3 text-right">Taux de conseil</th>
+                  <th className="py-2 pr-3 text-right">CA ajouté</th>
+                  <th className="py-2 pr-3 text-right">Marge HT</th>
+                  <th className="py-2 text-right">Bilans</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {team.map((person, i) => {
+                  const rate = person.sales > 0 ? person.withAdvice / person.sales : null;
+                  const href = `/resultats?${new URLSearchParams({ comptoir: teamPeriod === "mois" ? "mois" : "jour", qui: person.who }).toString()}#par-collaborateur`;
+                  return (
+                    <tr key={person.who} data-collaborateur={person.who} className="hover:bg-surface-sunken/60">
+                      <td className="py-2.5 pr-2">
+                        <span className={cn("flex size-7 items-center justify-center rounded-full text-[12.5px] font-bold", i === 0 ? "bg-amber-100 text-amber-700" : i === 1 ? "bg-ink-100 text-ink-600" : i === 2 ? "bg-orange-100 text-orange-700" : "bg-surface-sunken text-text-tertiary")}>
+                          {i < 3 ? <Medal className="size-3.5" aria-label={`${i + 1}e`} /> : i + 1}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-text-primary">
+                        <Link href={href} className="inline-flex items-center gap-1 hover:text-brand-700 hover:underline">
+                          {person.who} <ArrowRight className="size-3.5 opacity-60" aria-hidden="true" />
+                        </Link>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular">{person.sales}</td>
+                      <td className="py-2.5 pr-3 text-right tabular">
+                        <strong className="text-text-primary">{person.sold}</strong>
+                        <span className="text-text-tertiary"> / {person.proposed} proposé{person.proposed > 1 ? "s" : ""}</span>
+                      </td>
+                      <td className={cn("py-2.5 pr-3 text-right font-semibold tabular", rate === null ? "text-text-tertiary" : rate >= ATTACH_TARGET ? "text-emerald-700" : "text-warning-700")}>{rate === null ? "—" : percent(rate)}</td>
+                      <td className="py-2.5 pr-3 text-right font-semibold text-text-primary tabular">{euros(person.revenueCents)}</td>
+                      <td className="py-2.5 pr-3 text-right text-text-secondary tabular">{person.marginCents > 0 ? euros(person.marginCents) : "—"}</td>
+                      <td className="py-2.5 text-right text-text-secondary tabular">{person.reportsSent}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-border-subtle pt-3 text-[13px] font-semibold">
+          <Link href="/historique" className="inline-flex items-center gap-1 text-brand-700 hover:underline dark:text-brand-300">Chaque vente et tout ce qui a été proposé <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+          <Link href="/pilotage" className="inline-flex items-center gap-1 text-brand-700 hover:underline dark:text-brand-300">Classement et challenges <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+          <Link href="/associations" className="inline-flex items-center gap-1 text-brand-700 hover:underline dark:text-brand-300">Les conseils et associations <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+        </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Le classement */}
-        <Block id="classement" title="Classement de l'équipe ce mois-ci" href="/pilotage" cta="Voir les performances">
-          {team.length === 0 ? (
-            <Empty>Aucune vente terminée ce mois-ci.</Empty>
-          ) : (
-            <ol className="space-y-2.5">
-              {team.slice(0, 5).map((person, i) => (
-                <li key={person.who} className="flex items-center gap-3">
-                  <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-[12.5px] font-bold", i === 0 ? "bg-amber-100 text-amber-700" : i === 1 ? "bg-ink-100 text-ink-600" : i === 2 ? "bg-orange-100 text-orange-700" : "bg-surface-sunken text-text-tertiary")}>
-                    {i < 3 ? <Medal className="size-3.5" aria-label={`${i + 1}e`} /> : i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-text-primary">{person.who}</span>
-                  <span className="text-[12.5px] text-text-secondary tabular">{person.sales > 0 ? percent(person.withAdvice / person.sales) : "—"} de taux</span>
-                  <span className="w-20 text-right text-[13.5px] font-semibold text-brand-700 tabular dark:text-brand-300">{person.sold} vendu{person.sold > 1 ? "s" : ""}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Block>
-
         {/* Le surstock */}
         <Block id="surstock" title="Surstock en cours" icon={<Flame className="size-4 text-orange-500" />} href="/surstock" cta="Gérer le surstock">
           {active.length === 0 ? (
@@ -186,7 +242,7 @@ const TONES: Record<OwnerAlertTone, { box: string; icon: string; glyph: React.Re
   info: { box: "border-brand-200 bg-brand-50/70 dark:border-brand-800 dark:bg-brand-950/30", icon: "text-brand-700", glyph: <Info className="size-4" aria-hidden="true" /> },
 };
 
-function Kpi({ icon, label, value, sub, href }: { icon: React.ReactNode; label: string; value: string; sub: string; href: string }) {
+function Kpi({ icon, label, value, sub, href, tone }: { icon: React.ReactNode; label: string; value: string; sub: string; href: string; /** Au-dessus ou en dessous de l'objectif de 10 %. */ tone?: "good" | "low" }) {
   return (
     <Link href={href} className={cn(glass, "block p-4 transition-transform hover:-translate-y-0.5")}>
       <p className="flex items-center gap-1.5 text-[12.5px] text-text-secondary">
@@ -194,7 +250,7 @@ function Kpi({ icon, label, value, sub, href }: { icon: React.ReactNode; label: 
         {label}
       </p>
       <p className="mt-1 bg-gradient-to-br from-brand-700 to-[#0b5560] bg-clip-text text-[30px] leading-tight font-bold tracking-[-0.02em] text-transparent tabular dark:from-brand-300 dark:to-brand-500">{value}</p>
-      <p className="mt-0.5 text-[12.5px] text-text-secondary">{sub}</p>
+      <p className={cn("mt-0.5 text-[12.5px]", tone === "low" ? "font-semibold text-warning-700" : tone === "good" ? "font-semibold text-emerald-700" : "text-text-secondary")}>{sub}</p>
     </Link>
   );
 }

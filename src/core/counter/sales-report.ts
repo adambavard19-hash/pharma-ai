@@ -71,7 +71,7 @@ export type SalesReport = {
   /** Chiffre d'affaires ajouté par vente terminée. */
   revenuePerSaleCents: number | null;
   buckets: ReportBucket[];
-  byPerson: { who: string; sales: number; withAdvice: number; sold: number; revenueCents: number; /** Marge HT ajoutée (prix connus), pour le titulaire seul. */ marginCents: number; /** Bilans conseil envoyés par e-mail au patient (fondateur, 3 déc. 2026). */ reportsSent: number }[];
+  byPerson: { who: string; sales: number; withAdvice: number; /** Conseils proposés au comptoir. */ proposed: number; sold: number; revenueCents: number; /** Marge HT ajoutée (prix connus), pour le titulaire seul. */ marginCents: number; /** Bilans conseil envoyés par e-mail au patient (fondateur, 3 déc. 2026). */ reportsSent: number }[];
   topProducts: { name: string; sold: number; revenueCents: number }[];
   emailsSent: number;
 };
@@ -159,8 +159,9 @@ export function buildSalesReport(input: { period?: SalesReportPeriod; range?: Re
       if (hasAdvice) bucket.withAdvice += 1;
     }
 
-    const person = people.get(sale.who) ?? { who: sale.who, sales: 0, withAdvice: 0, sold: 0, revenueCents: 0, marginCents: 0, reportsSent: 0 };
+    const person = people.get(sale.who) ?? { who: sale.who, sales: 0, withAdvice: 0, proposed: 0, sold: 0, revenueCents: 0, marginCents: 0, reportsSent: 0 };
     person.sales += 1;
+    person.proposed += sale.proposed;
     person.sold += sale.sold;
     person.revenueCents += revenue;
     person.marginCents += sale.soldItems.reduce((sum, item) => sum + (item.marginCents ?? 0), 0);
