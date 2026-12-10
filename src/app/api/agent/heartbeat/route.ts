@@ -4,6 +4,7 @@ import { authenticateAgent, recordHeartbeat } from "@/server/services/stock-sync
 import { postDrawsRobot } from "@/core/robot/single-robot";
 import { personRobotLook } from "@/core/robot/counter-look";
 import { cleanFirstName } from "../../../../../agent/src/greeting-text";
+import { loadCounterScore } from "@/server/services/counter-score";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
     const person = post.assignedUserId
       ? await prisma.user.findUnique({ where: { id: post.assignedUserId }, select: { firstName: true } }).catch(() => null)
       : null;
+    // Le score du jour pour la barre d'objectif de la bannière : un confort, jamais une panne du signe de vie.
+    const score = await loadCounterScore({ pharmacyId: agent.scope.pharmacyId, assignedUserId: post.assignedUserId, postLabel: post.label?.trim() || null, now }).catch(() => null);
     return NextResponse.json({
       ok: true,
       intervalSeconds: 300,
@@ -55,6 +58,7 @@ export async function POST(request: Request) {
       firstName: cleanFirstName(person?.firstName),
       // Le nom ACTUEL du poste (renommé par le titulaire dans Paramètres) : la bannière l'affiche, au lieu de celui de l'installation.
       postLabel: post.label?.trim().slice(0, 60) || null,
+      score,
     });
   }
   await recordHeartbeat(agent, { version: body.version, hostname: body.hostname, notice: typeof body.notice === "string" || body.notice === null ? body.notice : undefined });

@@ -1,3 +1,4 @@
+import { parseCounterScore, type CounterScore } from "./counter-score";
 import type { BannerFiche } from "@/core/vidal/fiche";
 import type { HostDone, HostEntry, HostItem } from "../../../agent/src/notice-center";
 import { BANNER } from "../../../agent/src/banner-design";
@@ -39,6 +40,8 @@ export type HostCommand =
   | { op: "fiche"; id: string; name: string; fiche?: BannerFiche; error?: string }
   /** La réponse VIDAL à la question libre, bannière au repos (agent 0.10.36 et suivants) ; « conseils » : pas une question pour VIDAL. */
   | { op: "vidal"; question: string; kind: "vidal" | "conseils"; answer?: string; sources?: string[]; error?: string }
+  /** Le score du jour de la personne de ce comptoir (agent 0.10.37 et suivants, fondateur 10 déc. 2026) ; null : rien à montrer. */
+  | { op: "score"; score: CounterScore | null }
   | { op: "quit" };
 
 /** Les quatre places possibles : en haut (par défaut), en bas, ou debout contre le bord gauche ou droit de l'écran. */
@@ -73,6 +76,8 @@ export type PosteView = {
   kept?: { entry: HostEntry; island: IslandState; alertRead: boolean } | null;
   /** La vente que LGPI vient de valider, et quand : la bannière ouvre l'e-mail du bilan avec son compte à rebours. */
   validated?: { id: string; at: number } | null;
+  /** Le score du jour (barre d'objectif, rang, bilans) : gardé d'une vente à l'autre. */
+  score?: CounterScore | null;
 };
 
 export const INITIAL_POSTE: PosteView = { island: INITIAL_ISLAND, entry: null, alertRead: false, emailPending: false, done: null, look: null, postLabel: "", scanAt: 0, greeting: null, side: "haut" };
@@ -126,7 +131,7 @@ export function posteReducer(view: PosteView, event: PosteEvent): PosteView {
     case "host":
       return onHost(view, event.command, event.now);
     case "timeout":
-      return ANALYSING.includes(view.island.stage) && !view.entry ? { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side } : view;
+      return ANALYSING.includes(view.island.stage) && !view.entry ? { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side, score: view.score } : view;
     case "tick": {
       if (view.island.stage === "scan") return { ...view, island: { ...view.island, stage: "analyzing", stepsDone: 0 } };
       if (view.island.stage !== "analyzing") return view;
@@ -143,7 +148,7 @@ export function posteReducer(view: PosteView, event: PosteEvent): PosteView {
     case "settle": {
       const stage = view.island.stage;
       if (stage === "emailSent" && view.entry) return { ...view, island: { ...view.island, stage: "advice" } };
-      if (stage === "quiet" || stage === "done") return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side };
+      if (stage === "quiet" || stage === "done") return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side, score: view.score };
       return view;
     }
     case "answer": {
@@ -218,6 +223,8 @@ function onHost(view: PosteView, command: HostCommand, now: number): PosteView {
       return { ...view, look: lookOf(command.look), postLabel: typeof command.postLabel === "string" ? command.postLabel.slice(0, 60) : view.postLabel };
     case "look":
       return { ...view, look: lookOf(command.look) };
+    case "score":
+      return { ...view, score: command.score };
     case "greet":
       // Jamais par-dessus une vente : seulement l'île au repos, sans vente à l'écran (sinon le bonjour est abandonné).
       if (view.island.stage !== "idle" || view.entry) return view;
@@ -226,7 +233,7 @@ function onHost(view: PosteView, command: HostCommand, now: number): PosteView {
       // Un bip : « Scan détecté », tout de suite. La vente à l'écran est gardée de côté : si le bip était un de ses conseils,
       // l'agent dit « keep » et elle revient ; sinon, la réponse du serveur prend sa place.
       const kept = view.entry && OPEN.includes(view.island.stage) ? { entry: view.entry, island: view.island, alertRead: view.alertRead } : (view.kept ?? null);
-      return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side, scanAt: now, island: { ...INITIAL_ISLAND, stage: "scan" }, kept };
+      return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side, score: view.score, scanAt: now, island: { ...INITIAL_ISLAND, stage: "scan" }, kept };
     }
     case "validated":
       // Seulement la vente à l'écran : une validation qui arrive pour une autre vente (déjà remplacée) ne fait rien.
@@ -266,7 +273,7 @@ function onHost(view: PosteView, command: HostCommand, now: number): PosteView {
       return view;
     case "remove":
       if (view.entry && view.entry.id !== command.id) return view;
-      return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side };
+      return { ...INITIAL_POSTE, look: view.look, postLabel: view.postLabel, side: view.side, score: view.score };
     case "place":
       return { ...view, side: command.side };
     case "quit":
@@ -454,6 +461,8 @@ export function parseCommand(raw: unknown): HostCommand | null {
       return typeof command.id === "string" && ID.test(command.id) ? { op: "validated", id: command.id } : null;
     case "look":
       return { op: "look", look: typeof command.look === "number" ? command.look : -1 };
+    case "score":
+      return { op: "score", score: parseCounterScore(command.score) };
     case "greet": {
       const text = typeof command.text === "string" ? command.text.replace(/\s+/g, " ").trim() : "";
       return text && text.length <= GREETING_MAX_CHARS ? { op: "greet", text } : null;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Inbox, Mail, RotateCcw, ScanLine, X } from "lucide-react";
 import { simulateDeliveryStepAction } from "@/server/actions/demo";
-import { demoCounterAskAction, demoCounterFicheAction, demoCounterFinishAction, demoCounterNoticeAction, demoCounterSellAction, demoCounterVidalAction, demoCounterWordAction, type DemoBilan } from "@/server/actions/demo-counter";
+import { demoCounterAskAction, demoCounterFicheAction, demoCounterFinishAction, demoCounterNoticeAction, demoCounterScoreAction, demoCounterSellAction, demoCounterVidalAction, demoCounterWordAction, type DemoBilan } from "@/server/actions/demo-counter";
 import { ISLAND_WINDOW } from "../../../../../agent/src/notice-host-ile";
 import { greetingText } from "../../../../../agent/src/greeting-text";
 import type { HostCommand, RegionRect } from "@/core/poste/island-bridge";
@@ -90,6 +90,8 @@ export function CounterDemo({ scenarios, initial, pharmacyName, firstName }: { s
       }
       post({ op: "done", info: result.data.done });
       setClosed(true);
+      // Le score du jour se met à jour comme au poste (le vrai poste le reçoit au signe de vie suivant, dans la minute).
+      void demoCounterScoreAction().then((scored) => scored.ok && post({ op: "score", score: scored.data.score }));
       if (result.data.bilan) {
         setBilan(result.data.bilan);
         await wait(1800);
@@ -156,6 +158,7 @@ export function CounterDemo({ scenarios, initial, pharmacyName, firstName }: { s
     if (!ready) return;
     post({ op: "init", look: 3, position: "haut-centre", postLabel: "Comptoir 1", pharmacyName });
     post({ op: "greet", text: greetingText(firstName) });
+    void demoCounterScoreAction().then((scored) => scored.ok && post({ op: "score", score: scored.data.score }));
   }, [ready, post, pharmacyName, firstName]);
 
   const reset = (next = scenarioId) => {

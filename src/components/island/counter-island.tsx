@@ -8,7 +8,8 @@ import { SHEET_MISSING, SHEET_PATIENT_LABELS, type CounterSheet, type CounterShe
 import { Robot } from "@/components/robot";
 import { QrCode } from "@/components/document/qr-code";
 import { HelixBackdrop } from "@/components/app/helix/helix-backdrop";
-import { GreenCross, LIVING_PILL_WIDTH, ScanCapsule, SCAN_CSS, SCAN_STEPS, WHITE_PILL_WIDTH, WhitePill, shortAdviceName, type ScanLook, type WhiteFound } from "./scan-capsule";
+import { rankText, type CounterScore } from "@/core/poste/counter-score";
+import { GreenCross, LIVING_PILL_WIDTH, ScanCapsule, SCAN_CSS, SCAN_STEPS, WHITE_PILL_SCORE_WIDTH, WHITE_PILL_WIDTH, WhitePill, shortAdviceName, type ScanLook, type WhiteFound } from "./scan-capsule";
 import { eurosOf, possibleMargin } from "./mix-island";
 import { withoutMargin } from "./no-margin";
 import { analysisSteps, allAnswered, followAdviceLink, isTap, registerTap, splitAlert, STAGE_MOOD, STAGE_WIDTH, stageTitle, stageTone, type IslandOutcome, type IslandState } from "@/core/island/banner-flow";
@@ -105,6 +106,8 @@ export type CounterIslandProps = {
    * de la capsule ouverte au repos ; le comptoir connecté passe en petit en haut à droite.
    */
   ask?: ReactNode;
+  /** Le score du jour de ce comptoir (fondateur, 10 déc. 2026) : la barre d'objectif et le rang, au repos. */
+  score?: CounterScore | null;
   /** La capsule reste ouverte même souris dehors : le pharmacien écrit la demande du patient. */
   holdPeek?: boolean;
   onAnswer: (index: number, outcome: IslandOutcome) => void;
@@ -498,6 +501,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
               </span>
             )}
           </div>
+          {props.score && props.score.goal > 0 && <ScoreBar score={props.score} light />}
           {props.ask && <div className="mt-2.5">{props.ask}</div>}
         </div>
       </LightPanel>
@@ -519,6 +523,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
             ) : undefined
           }
         />
+        {props.score && props.score.goal > 0 && <ScoreBar score={props.score} />}
         {props.ask ? <div className="mt-2.5">{props.ask}</div> : <div className="mt-2.5 grid grid-cols-3 gap-1.5">
           {pills.map((pill) => (
             <div key={pill.key} className="rounded-2xl bg-white/[0.06] px-2.5 py-2">
@@ -567,7 +572,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
           body = (
             <>
               <style>{SCAN_CSS}</style>
-              <WhitePill phase="idle" open={hover} />
+              <WhitePill phase="idle" open={hover} score={props.score} />
             </>
           );
           break;
@@ -1099,7 +1104,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       }}
     >
       <IslandShell
-        width={whiteLook && resting && !peek && !grumpy ? (hover ? 330 : WHITE_PILL_WIDTH) : whiteLook && scanCapsule ? LIVING_PILL_WIDTH : scanCapsule ? 340 : width}
+        width={whiteLook && resting && !peek && !grumpy ? (hover ? 330 : props.score && props.score.goal > 0 ? WHITE_PILL_SCORE_WIDTH : WHITE_PILL_WIDTH) : whiteLook && scanCapsule ? LIVING_PILL_WIDTH : scanCapsule ? 340 : width}
         tone={tone}
         className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || (state.stage === "done" && state.outcomes.some((outcome) => outcome === "SOLD"))) ? "crd-light" : undefined}
         contentKey={whiteLook && resting && !peek && !grumpy ? "attente-blanche" : scanCapsule ? "scan-capsule" : grumpy ? "grumpy" : peek ? "peek" : collapsed ? `${state.stage}-replie` : sleeping ? "advice-capsule" : compact ? "advice-compact" : state.stage}
@@ -1687,6 +1692,37 @@ function AdviceList({ maxHeight, count, children, label, noun = "conseil", unfol
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * La barre d'objectif du jour (fondateur, 10 déc. 2026 : « 1 sur 15, 2 sur 15… et s'ils sont numéro 1, numéro 2 ») : les ventes
+ * avec un conseil vendu face à l'objectif de 10 %, le rang dans l'équipe, les bilans envoyés. Au repos seulement.
+ */
+function ScoreBar({ score, light = false }: { score: CounterScore; light?: boolean }) {
+  const reached = score.withAdvice >= score.goal;
+  const ratio = Math.min(1, score.withAdvice / Math.max(1, score.goal));
+  const ink = light ? "#0F2B26" : "#FFFFFF";
+  const muted = light ? "#5B6B66" : "rgba(255,255,255,.6)";
+  return (
+    <div data-ile-objectif="" className={`mt-2.5 rounded-xl px-3 py-2 ${light ? "bg-[#F1F7F5]" : "bg-white/[0.06]"}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[11.5px] font-bold" style={{ color: ink }}>
+          {reached ? "Objectif du jour atteint, bravo !" : `Objectif du jour : ${score.goal} vente${score.goal > 1 ? "s" : ""} avec un conseil`}
+        </span>
+        <span className="text-[12px] font-extrabold tabular-nums" style={{ color: reached ? "#0E8A7B" : light ? "#9A5B00" : "#FFC861" }}>
+          {score.withAdvice} / {score.goal}
+        </span>
+      </div>
+      <div className={`mt-1.5 h-2 overflow-hidden rounded-full ${light ? "bg-[#DCE8E4]" : "bg-white/10"}`}>
+        <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.round(ratio * 100)}%`, background: reached ? "#0E8A7B" : "linear-gradient(90deg,#F5A524,#0E8A7B)" }} />
+      </div>
+      <p className="mt-1 flex flex-wrap gap-x-2 text-[10.5px]" style={{ color: muted }}>
+        <span>{score.sales} vente{score.sales > 1 ? "s" : ""} aujourd&apos;hui · objectif 1 sur 10</span>
+        {score.of > 1 && score.rank > 0 && <span className="font-bold" style={{ color: ink }}>{rankText(score.rank)} de l&apos;équipe sur {score.of}</span>}
+        <span>✉ {score.reportsSent} bilan{score.reportsSent > 1 ? "s" : ""}</span>
+      </p>
     </div>
   );
 }

@@ -16,6 +16,8 @@ import { DEMO_POST } from "@/core/demo/identity";
 import type { AgentContext } from "@/server/services/stock-sync";
 import { buildDoneInfo, buildHostEntry, type HostDone, type HostEntry, type NoticeBody } from "../../../agent/src/notice-center";
 import { getEnv } from "@/config/env";
+import { loadCounterScore } from "@/server/services/counter-score";
+import type { CounterScore } from "@/core/poste/counter-score";
 import { fail, ok, type ActionResult } from "./types";
 
 /**
@@ -197,4 +199,13 @@ export async function demoCounterFicheAction(payload: { name: string }) {
   if (!agent) return { ok: false as const, error: NOT_DEMO };
   const { loadBannerFiche } = await import("@/server/vidal/banner-fiche");
   return loadBannerFiche(typeof payload.name === "string" ? payload.name : "");
+}
+
+/** Le score du jour du comptoir de démonstration, comme le signe de vie le donne au vrai poste (barre d'objectif, rang). */
+export async function demoCounterScoreAction(): Promise<ActionResult<{ score: CounterScore | null }>> {
+  const agent = await demoAgent();
+  if (!agent) return fail(NOT_DEMO);
+  const post = await prisma.counterPost.findFirst({ where: { pharmacyId: agent.scope.pharmacyId, hostname: DEMO_POST.hostname, revokedAt: null }, select: { assignedUserId: true, label: true } });
+  const score = await loadCounterScore({ pharmacyId: agent.scope.pharmacyId, assignedUserId: post?.assignedUserId ?? null, postLabel: post?.label?.trim() || DEMO_POST.hostname });
+  return ok({ score });
 }

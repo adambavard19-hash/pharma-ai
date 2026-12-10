@@ -1,6 +1,7 @@
 "use client";
 
 import { readOverstockLabel } from "@/core/overstock/campaign";
+import { rankText } from "@/core/poste/counter-score";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { BANNER } from "../../../../../agent/src/banner-design";
@@ -118,7 +119,7 @@ export function frenchDay(iso: string): string {
 const SHOW_GREETING = false as boolean;
 
 export function greetingParts(text: string): { title: string; body: string } {
-  const match = /^(Bonjour[^,!?]*)[,!]\s*(.*)$/s.exec(text.trim());
+  const match = /^((?:Bonjour|Bravo)[^,!?]*)[,!]\s*(.*)$/s.exec(text.trim());
   if (!match) return { title: text.trim(), body: "" };
   const body = match[2].trim();
   return { title: `${match[1].trim()} !`, body: body ? body.charAt(0).toUpperCase() + body.slice(1) : "" };
@@ -624,7 +625,19 @@ export function PosteIsland() {
 
   // Le bonjour ne se montre qu'au repos (le reducer l'efface déjà à chaque scan ou vente).
   // Plus de message « Bonjour… » au démarrage (fondateur, 29 oct. 2026) : le poste reste sur sa capsule au repos.
-  const greeting = SHOW_GREETING && island.stage === "idle" && !entry ? view.greeting : null;
+  // « Objectif du jour atteint » (fondateur, 10 déc. 2026) : le bravo du robot, une fois, quand le score passe l'objectif.
+  const [cheer, setCheer] = useState<string | null>(null);
+  const lastScore = useRef<{ withAdvice: number; goal: number } | null>(null);
+  const score = view.score ?? null;
+  useEffect(() => {
+    const before = lastScore.current;
+    lastScore.current = score ? { withAdvice: score.withAdvice, goal: score.goal } : null;
+    if (!score || !before || score.goal <= 0) return;
+    if (before.withAdvice < before.goal && score.withAdvice >= score.goal) {
+      setCheer(`Bravo, objectif du jour atteint ! ${score.withAdvice} vente${score.withAdvice > 1 ? "s" : ""} avec un conseil${score.of > 1 && score.rank > 0 ? `, ${rankText(score.rank)} de l'équipe` : ""}. On continue !`);
+    }
+  }, [score]);
+  const greeting = island.stage === "idle" && !entry ? ((SHOW_GREETING ? view.greeting : null) ?? cheer) : null;
   const items = entry ? toAdvice(entry) : [];
   // Plus jamais l'ancienne capsule noire « Rien à ajouter » (fondateur, 7 déc. 2026 : « il faut complètement supprimer ») : une
   // vente sans conseil, sans question ni alerte, laisse la bannière au repos.
@@ -661,6 +674,7 @@ export function PosteIsland() {
     // Vendu / Non vendu sans clic : un conseil bipé est vendu, un conseil non bipé est « non vendu » à la validation.
     autoOutcome: true,
     pills: [{ key: "poste", label: view.postLabel || "Comptoir", value: "Connecté", dot: C.accent }],
+    score,
     // « Demander un conseil » sans scan (fondateur, 22 oct. 2026), DANS la capsule au repos depuis le 23 oct. (essai A) : la
     // question part vers l'agent (ou, dans l'aperçu `?essai=demande`, vers le serveur local) et les conseils arrivent comme après un bip.
     ask: !greeting ? (
@@ -846,7 +860,10 @@ export function PosteIsland() {
               <button
                 type="button"
                 data-ile-bonjour-ok=""
-                onClick={() => dispatch({ type: "dismissGreeting" })}
+                onClick={() => {
+                  setCheer(null);
+                  dispatch({ type: "dismissGreeting" });
+                }}
                 className="h-9 shrink-0 self-center rounded-xl px-4 text-[13.5px] font-bold transition-[filter] hover:brightness-110"
                 style={{ background: C.accent, color: "#04261A" }}
               >

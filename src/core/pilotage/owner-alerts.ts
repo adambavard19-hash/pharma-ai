@@ -18,7 +18,17 @@ export type OwnerAlertsInput = {
   now: Date;
   /** Aujourd'hui à l'officine, « AAAA-MM-JJ ». */
   today: string;
+  /** La semaine en cours au comptoir (fondateur, 10 déc. 2026 : encourager l'équipe à atteindre les 10 %). */
+  week?: { sales: number; withAdvice: number; sold: number; reportsSent: number; people: { who: string; sales: number; withAdvice: number }[] };
+  /** Des challenges en cours (aucun : on propose d'en lancer un). */
+  activeChallenges?: number;
+  /** L'objectif : part des ventes avec un conseil vendu (0,10). */
+  target?: number;
 };
+
+/** En dessous de ce nombre de ventes dans la semaine, un taux ne veut rien dire : pas d'alerte. */
+export const WEEK_ALERT_MIN_SALES = 20;
+const pct = (value: number) => `${Math.round(value * 100).toLocaleString("fr-FR")} %`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Un besoin demandé au moins autant de fois sans produit en stock mérite une alerte. */
@@ -85,6 +95,40 @@ export function buildOwnerAlerts(input: OwnerAlertsInput): OwnerAlert[] {
       href: "/assortiment",
       cta: "Voir les produits manquants",
     });
+  }
+
+  const target = input.target ?? 0.1;
+  const week = input.week;
+  if (week && week.sales >= WEEK_ALERT_MIN_SALES) {
+    const rate = week.withAdvice / week.sales;
+    if (rate < target) {
+      const below = week.people
+        .filter((person) => person.sales >= 5 && person.withAdvice / person.sales < target)
+        .sort((a, b) => a.withAdvice / a.sales - b.withAdvice / b.sales)
+        .slice(0, 4)
+        .map((person) => `${person.who} ${pct(person.withAdvice / person.sales)}`);
+      alerts.push({
+        key: "taux-semaine",
+        tone: "warning",
+        text: `Taux de conseil sous l'objectif cette semaine : ${pct(rate)} (objectif ${pct(target)}, soit ${Math.ceil(week.sales * target)} ventes avec un conseil sur ${week.sales}, il y en a ${week.withAdvice}).${below.length ? ` À accompagner : ${below.join(", ")}.` : ""}`,
+        href: "/resultats?comptoir=semaine",
+        cta: "Voir l'équipe",
+      });
+    } else {
+      alerts.push({ key: "taux-semaine", tone: "success", text: `Objectif atteint cette semaine : ${pct(rate)} des ventes avec un conseil vendu (objectif ${pct(target)}).`, href: "/resultats?comptoir=semaine", cta: "Voir l'équipe" });
+    }
+  }
+  if (week && week.sold >= 3 && week.reportsSent === 0) {
+    alerts.push({
+      key: "bilans-semaine",
+      tone: "info",
+      text: `${week.sold} conseils vendus cette semaine et aucun bilan envoyé : après un conseil vendu, l'e-mail du bilan au patient se propose sur la bannière.`,
+      href: "/historique?periode=semaine",
+      cta: "Voir les ventes",
+    });
+  }
+  if (input.activeChallenges === 0 && week && week.sales >= WEEK_ALERT_MIN_SALES) {
+    alerts.push({ key: "challenge", tone: "info", text: "Aucun challenge en cours : un challenge du mois, avec une petite prime, motive l'équipe à proposer les conseils.", href: "/parametres/laboratoires/challenges", cta: "Lancer un challenge" });
   }
 
   const order: Record<OwnerAlertTone, number> = { danger: 0, warning: 1, success: 2, info: 3 };

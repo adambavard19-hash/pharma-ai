@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Flame, Info, Medal, PackageSearch, Target, Euro } from "lucide-react";
 import { requireSession } from "@/server/auth/session";
+import { prisma } from "@/server/db/client";
 import { PERMISSIONS } from "@/server/rbac/permissions";
 import { loadSoldCounter } from "@/server/services/sold-counter";
 import { loadOverstockScreen } from "@/server/services/overstock";
@@ -35,7 +36,9 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
     loadAssortment({ pharmacyId, userId }, 30, now),
   ]);
   const [today, , month] = counter.periods;
-  const [todayReport, , monthReport] = counter.reports;
+  const [todayReport, weekReport, monthReport] = counter.reports;
+  const challengeDay = new Date(`${shortDates.today}T00:00:00Z`);
+  const activeChallenges = await prisma.labChallenge.count({ where: { pharmacyId, status: "ACTIVE", startsAt: { lte: challengeDay }, endsAt: { gte: challengeDay } } });
   // L'équipe, aujourd'hui ou ce mois-ci (fondateur, 10 déc. 2026 : « il clique sur ses collaborateurs, il a accès à tout »).
   const rawTeam = (await searchParams).equipe;
   const teamPeriod = (Array.isArray(rawTeam) ? rawTeam[0] : rawTeam) === "mois" ? "mois" : "jour";
@@ -58,6 +61,9 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
     gaps: gaps.groups.map((group) => ({ title: group.title, count: group.count })),
     now,
     today: shortDates.today,
+    week: { sales: weekReport.sales, withAdvice: weekReport.withAdvice, sold: weekReport.sold, reportsSent: weekReport.emailsSent, people: weekReport.byPerson },
+    activeChallenges,
+    target: ATTACH_TARGET,
   });
 
   return (

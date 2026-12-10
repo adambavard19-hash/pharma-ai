@@ -197,3 +197,66 @@ export async function peekWeeklyDigest(token: string): Promise<{ firstName: stri
   const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { firstName: true, weeklyDigestOptOutAt: true } });
   return user ? { firstName: user.firstName, subscribed: user.weeklyDigestOptOutAt === null } : null;
 }
+
+export type MorningCoachRun = { day: string; pharmacies: number; sent: number; skipped: number; failed: number; stoppedEarly: boolean };
+
+/**
+ * Chaque matin, à chaque personne qui a fait des ventes hier au comptoir (titulaire compris s'il sert) : SA journée face à
+ * l'objectif de 10 %, sa place dans l'équipe, le conseil qui a le mieux marché (core/notifications/morning-coach.ts). Une fois par
+ * jour et par personne (journal des e-mails relu) ; même désinscription que le bilan de la semaine. Aucun montant.
+ */
+export async function sendMorningCoaching(now: Date = new Date(), options: { deadlineAt?: number; onlyPharmacyId?: string } = {}): Promise<MorningCoachRun> {
+  const { buildMorningCoach } = await import("@/core/notifications/morning-coach");
+  const { loadClosedSales } = await import("@/server/services/counter-history");
+  const { listMembers } = await import("@/server/services/comptoirs");
+  const { buildSalesReport, ATTACH_TARGET } = await import("@/core/counter/sales-report");
+  const { day, label } = previousDay(now);
+  const run: MorningCoachRun = { day, pharmacies: 0, sent: 0, skipped: 0, failed: 0, stoppedEarly: false };
+  const templateKey = `member-daily:${day}`;
+  const range = resolveReportRange(day, now, TIME_ZONE);
+  const pharmacies = await prisma.pharmacy.findMany({ where: { isActive: true, isDemo: false, ...(options.onlyPharmacyId ? { id: options.onlyPharmacyId } : {}) }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+  const ctx = await platformEmailContext();
+  const messaging = getMessagingProvider({ demo: false });
+  for (const pharmacy of pharmacies) {
+    if (options.deadlineAt && Date.now() > options.deadlineAt) {
+      run.stoppedEarly = true;
+      break;
+    }
+    const sales = await loadClosedSales({ pharmacyId: pharmacy.id, from: range.from, to: range.to });
+    if (sales.length === 0) continue;
+    run.pharmacies += 1;
+    const report = buildSalesReport({ range, sales, now, timeZone: TIME_ZONE });
+    // Le classement d'hier : ventes avec un conseil vendu, puis conseils vendus ; seulement les vraies personnes (pas un poste sans nom).
+    const [members, memberships] = await Promise.all([
+      listMembers(pharmacy.id),
+      prisma.membership.findMany({ where: { pharmacyId: pharmacy.id, isActive: true, user: { deletedAt: null, status: "ACTIVE", weeklyDigestOptOutAt: null } }, select: { user: { select: { id: true, email: true, firstName: true } } } }),
+    ]);
+    const names = new Map(members.map((member) => [member.id, member.name]));
+    const memberNames = new Set(members.map((member) => member.name));
+    const ranked = report.byPerson.filter((person) => memberNames.has(person.who)).sort((a, b) => b.withAdvice - a.withAdvice || b.sold - a.sold || b.sales - a.sales);
+    const teamTop = report.topProducts[0]?.name ?? null;
+    for (const { user } of memberships) {
+      const who = names.get(user.id);
+      const index = ranked.findIndex((person) => person.who === who);
+      if (index < 0) continue;
+      const mine = ranked[index];
+      const already = await prisma.emailDispatch.findFirst({ where: { pharmacyId: pharmacy.id, userId: user.id, templateKey, status: { in: [...SENT_STATUSES] } }, select: { id: true } });
+      if (already) {
+        run.skipped += 1;
+        continue;
+      }
+      const mail = buildMorningCoach(
+        { pharmacyName: pharmacy.name, firstName: user.firstName, dayLabel: label, sales: mine.sales, withAdvice: mine.withAdvice, sold: mine.sold, reportsSent: mine.reportsSent, rank: index + 1, of: ranked.length, teamTop, target: ATTACH_TARGET, links: { sales: publicUrl("/historique?periode=jour"), unsubscribe: weeklyDigestUnsubscribeUrl(user.id) } },
+        ctx,
+      );
+      if (!mail) continue;
+      const outcome = await messaging
+        .sendEmail({ to: user.email, fromName: "PharmaBoost", subject: mail.subject, text: mail.text, html: mail.html })
+        .catch((error: unknown) => ({ status: "FAILED" as const, provider: messaging.info.id, detail: error instanceof Error ? error.message : "Envoi impossible." }));
+      await traceDispatch({ kind: "OWNER_WEEKLY", recipient: user.email, outcome, subject: mail.subject, templateKey, trigger: "AUTOMATIC", pharmacyId: pharmacy.id, userId: user.id });
+      if (outcome.status === "FAILED") run.failed += 1;
+      else run.sent += 1;
+    }
+  }
+  return run;
+}

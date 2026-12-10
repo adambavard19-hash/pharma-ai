@@ -34,4 +34,18 @@ describe("les alertes de la Vue d'ensemble", () => {
     const alerts = buildOwnerAlerts({ ...base, gaps: [{ title: "Probiotique", count: 4 }, { title: "Spray nasal", count: 2 }] });
     expect(alerts.map((alert) => alert.text)).toEqual(["« Probiotique » demandé 4 fois ce mois-ci sans produit en stock."]);
   });
+
+  it("l'équipe sous les 10 % cette semaine : le taux, l'objectif et qui accompagner ; atteint : bravo ; trop peu de ventes : rien", () => {
+    const week = { sales: 120, withAdvice: 4, sold: 5, reportsSent: 0, people: [{ who: "Pascal", sales: 60, withAdvice: 1 }, { who: "Julie", sales: 50, withAdvice: 3 }, { who: "Léa", sales: 3, withAdvice: 0 }] };
+    const low = buildOwnerAlerts({ ...base, week, activeChallenges: 0, target: 0.1 });
+    const rate = low.find((alert) => alert.key === "taux-semaine")!;
+    expect(rate.tone).toBe("warning");
+    expect(rate.text).toContain("3 %");
+    expect(rate.text).toContain("12 ventes avec un conseil sur 120, il y en a 4");
+    expect(rate.text).toContain("Pascal 2 %, Julie 6 %");
+    expect(rate.text).not.toContain("Léa");
+    expect(low.map((alert) => alert.key)).toEqual(expect.arrayContaining(["bilans-semaine", "challenge"]));
+    expect(buildOwnerAlerts({ ...base, week: { ...week, withAdvice: 15, reportsSent: 2 }, activeChallenges: 1 }).map((a) => [a.key, a.tone])).toEqual([["taux-semaine", "success"]]);
+    expect(buildOwnerAlerts({ ...base, week: { ...week, sales: 10 }, activeChallenges: 0 }).map((a) => a.key)).toEqual(["bilans-semaine"]);
+  });
 });

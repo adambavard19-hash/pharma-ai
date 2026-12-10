@@ -4,7 +4,7 @@ import { processDueCampaigns } from "@/server/services/admin/campaigns";
 import { purgeStalePatientNews, resumeStuckAnnouncements } from "@/server/services/patient-news";
 import { closeStalledDeposits, purgeExpiredDepositFiles } from "@/server/services/stock-deposits";
 import { sendMonthlyCounterReports } from "@/server/services/counter-results";
-import { sendDailyDigests } from "@/server/services/weekly-digest";
+import { sendDailyDigests, sendMorningCoaching } from "@/server/services/weekly-digest";
 import { sendDueCureReminders } from "@/server/services/cure-reminders";
 import { sendDueAppEmails } from "@/server/services/app-member-emails";
 import { sendAutomaticLaunchDays } from "@/server/services/launch-day";
@@ -74,7 +74,9 @@ export async function GET(request: Request) {
   // Chaque matin, la journée d'hier : au titulaire toute l'officine, à chaque membre ses seules ventes. Deux minutes au plus ;
   // une tâche relancée le même jour reprend sans double envoi.
   const weeklyDigests = await attempt("bilan de la semaine (dimanche)", () => sendDailyDigests(now, { deadlineAt: Date.now() + 120_000 }));
-  // Les rappels de fin de cure du jour, au nom de chaque pharmacie ; l'adresse est effacée à l'envoi. Une minute au plus.
+  // Chaque matin, à chaque pharmacien qui a vendu hier : sa journée face à l'objectif de 10 % et sa place dans l'équipe. 45 secondes au plus.
+  const morningCoaching = await attempt("mot du matin aux pharmaciens", () => sendMorningCoaching(now, { deadlineAt: Date.now() + 45_000 }));
+  // Les rappels de fin de cure du jour, au nom de chaque pharmacie ; l'adresse est effacée à l'envoi. 45 secondes au plus.
   const launchDays = await attempt("e-mail du jour J des nouvelles pharmacies", () => sendAutomaticLaunchDays(now, { deadlineAt: Date.now() + 30_000 }));
   const cureReminders = await attempt("rappels de fin de cure", () => sendDueCureReminders(now, { deadlineAt: Date.now() + 60_000 }));
   const offerAlerts = await attempt("offres de l'appli des patients", () => import("@/server/services/app-members").then((members) => members.announceDueOffers(now)));
@@ -84,5 +86,5 @@ export async function GET(request: Request) {
   if ("error" in automations) throw automations.error;
   // Le détail par officine reste dans la console : la réponse ne porte que les compteurs.
   const { dryRun, enabledRules, planned, sent, failed, simulated, skipped, internal, alreadyDone, errors } = automations.report;
-  return NextResponse.json({ dryRun, enabledRules, planned, sent, failed, simulated, skipped, internal, alreadyDone, errors, campaigns, news: { resumed, purged }, stockFiles, stalledDeposits, reachedLots, counterEmails, counterReports, weeklyDigests, launchDays, cureReminders, offerAlerts, appEmails, stockLearning });
+  return NextResponse.json({ dryRun, enabledRules, planned, sent, failed, simulated, skipped, internal, alreadyDone, errors, campaigns, news: { resumed, purged }, stockFiles, stalledDeposits, reachedLots, counterEmails, counterReports, weeklyDigests, morningCoaching, launchDays, cureReminders, offerAlerts, appEmails, stockLearning });
 }

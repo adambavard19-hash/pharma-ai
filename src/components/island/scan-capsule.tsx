@@ -1,5 +1,7 @@
 "use client";
 
+import { rankText, type CounterScore } from "@/core/poste/counter-score";
+
 /**
  * Le moment du scan sur la bannière (fondateur, 29 oct. 2026, essais de /robot-apercu/scan) : à la place des lignes qui se
  * cochent, une animation. Deux retenues : la gélule (C, par défaut) qui se remplit puis s'ouvre sur le nombre de conseils, et
@@ -126,6 +128,8 @@ section.crd-glass.crd-glass::before{content:"";position:absolute;inset:0;border-
 
 /** La largeur de la petite bannière blanche : l'attente et le scan font exactement la même taille. */
 export const WHITE_PILL_WIDTH = 214;
+/** La petite bannière au repos avec le score du jour (« 2/3 · 2e ») : un peu plus large. */
+export const WHITE_PILL_SCORE_WIDTH = 278;
 /** L'Île vivante (fondateur, 6 nov. 2026, proposition B) : la pilule s'élargit au scan, à la recherche et au résultat. */
 export const LIVING_PILL_WIDTH = 300;
 
@@ -153,8 +157,23 @@ export type WhiteFound = { name: string; challenge?: boolean; shortDate?: boolea
  * boîte » et « Une question ? ») ; au scan, la croix qui s'allume sur le nom de la boîte ; trouvé, le nom des conseils avec
  * l'étoile du challenge ou le sablier de la date courte. Le contenu seul : la capsule blanche est la bannière autour.
  */
-export function WhitePill({ phase, done = 0, drug = "", found = [], open = false, total }: { phase: ScanPhase | "idle"; done?: number; drug?: string; found?: WhiteFound[]; open?: boolean; total?: number }) {
+export function WhitePill({ phase, done = 0, drug = "", found = [], open = false, total, score }: { phase: ScanPhase | "idle"; done?: number; drug?: string; found?: WhiteFound[]; open?: boolean; total?: number; /** Le score du jour (au repos, replié) : « 2/3 » et le rang. */ score?: CounterScore | null }) {
   if (phase !== "idle") return <LivingPill phase={phase} done={done} drug={drug} count={total ?? found.length} />;
+  if (!open && score && score.goal > 0) {
+    const reached = score.withAdvice >= score.goal;
+    return (
+      <div className="flex h-10 items-center justify-center gap-2 px-3" data-ile-attente="" data-ile-score="">
+        <GreenCross lit={4} />
+        <span className="text-[11px] font-bold tracking-[0.22em] whitespace-nowrap text-[#0F2B26] uppercase">
+          Pharma<span className="text-[#0E8A7B]">boost</span>
+        </span>
+        <span className={`ml-0.5 flex items-center gap-1 rounded-full px-2 py-[3px] text-[11px] font-extrabold whitespace-nowrap tabular-nums ${reached ? "bg-[#0E8A7B] text-white" : "bg-[#FFF4E0] text-[#9A5B00]"}`} title={`${score.withAdvice} ventes avec un conseil sur ${score.goal} visées aujourd'hui`}>
+          {score.withAdvice}/{score.goal}
+          {score.of > 1 && score.rank > 0 && <span className={reached ? "text-white/80" : "text-[#9A5B00]/75"}>· {rankText(score.rank)}</span>}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="flex h-10 items-center justify-center gap-2.5 px-4" data-ile-attente="">
       <GreenCross lit={4} />

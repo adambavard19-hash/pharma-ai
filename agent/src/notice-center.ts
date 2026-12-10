@@ -433,6 +433,7 @@ export class NoticeCenter {
   private readonly held = new Map<string, string>();
   /** Le robot de ce comptoir (0 à 19), donné par le serveur ; null : le robot de la marque. */
   private robotLook: number | null = null;
+  private scoreJson = "null";
 
   constructor(private readonly options: NoticeCenterOptions) {
     if (!options.serverUrl && !options.prepareIsland) this.window = "banniere";
@@ -532,6 +533,14 @@ export class NoticeCenter {
     this.options.postLabel = label;
     // Seulement l'île : l'ancienne bannière (GDI+) repart de zéro à chaque « init ».
     if (this.host && this.banner && this.window === "ile") this.send({ op: "init", look: this.robotLook ?? -1, postLabel: label, ...this.placement() });
+  }
+
+  /** Le score du jour de ce comptoir, tel que PharmaBoost l'a calculé (la page de l'île le vérifie). Renvoyé seulement s'il change. */
+  setScore(score: unknown): void {
+    const next = score && typeof score === "object" ? JSON.stringify(score) : "null";
+    if (next === this.scoreJson) return;
+    this.scoreJson = next;
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "score", score: JSON.parse(next) });
   }
 
   setRobotLook(look: number | null): void {
@@ -689,6 +698,7 @@ export class NoticeCenter {
       this.startTimer.unref?.();
       // La bannière apparaît dès qu'elle est prête, « En attente de scan… » : la commande l'attend dans le tuyau pendant la compilation.
       if (banner) this.send({ op: "init", look: this.robotLook ?? -1, ...(this.options.postLabel ? { postLabel: this.options.postLabel } : {}), ...this.placement() });
+      if (banner && this.window === "ile" && this.scoreJson !== "null") this.send({ op: "score", score: JSON.parse(this.scoreJson) });
       return true;
     } catch (error) {
       this.giveUp(error instanceof Error ? error.message : String(error));

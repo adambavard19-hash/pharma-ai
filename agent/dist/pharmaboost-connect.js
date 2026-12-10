@@ -5973,6 +5973,7 @@ var NoticeCenter = class {
   held = /* @__PURE__ */ new Map();
   /** Le robot de ce comptoir (0 à 19), donné par le serveur ; null : le robot de la marque. */
   robotLook = null;
+  scoreJson = "null";
   /** La fenêtre en service (pour le journal et l'état du poste). */
   currentWindow() {
     return this.window;
@@ -6058,6 +6059,13 @@ var NoticeCenter = class {
     if (this.options.postLabel === label) return;
     this.options.postLabel = label;
     if (this.host && this.banner && this.window === "ile") this.send({ op: "init", look: this.robotLook ?? -1, postLabel: label, ...this.placement() });
+  }
+  /** Le score du jour de ce comptoir, tel que PharmaBoost l'a calculé (la page de l'île le vérifie). Renvoyé seulement s'il change. */
+  setScore(score) {
+    const next = score && typeof score === "object" ? JSON.stringify(score) : "null";
+    if (next === this.scoreJson) return;
+    this.scoreJson = next;
+    if (this.host && this.banner && this.window === "ile") this.send({ op: "score", score: JSON.parse(next) });
   }
   setRobotLook(look) {
     const next = typeof look === "number" && Number.isInteger(look) && look >= 0 ? look : null;
@@ -6205,6 +6213,7 @@ var NoticeCenter = class {
       }, this.options.startTimeoutMs ?? 6e4);
       this.startTimer.unref?.();
       if (banner) this.send({ op: "init", look: this.robotLook ?? -1, ...this.options.postLabel ? { postLabel: this.options.postLabel } : {}, ...this.placement() });
+      if (banner && this.window === "ile" && this.scoreJson !== "null") this.send({ op: "score", score: JSON.parse(this.scoreJson) });
       return true;
     } catch (error) {
       this.giveUp(error instanceof Error ? error.message : String(error));
@@ -6989,7 +6998,7 @@ function shouldGreet(state) {
 var import_node_fs12 = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path11 = require("node:path");
-var VERSION = "0.10.36";
+var VERSION = "0.10.37";
 var CONFIG_PATH = process.env.PHARMABOOST_CONNECT_CONFIG ?? (0, import_node_path11.join)(process.cwd(), "pharmaboost-connect.json");
 var LOG_PATH = (0, import_node_path11.join)((0, import_node_path11.dirname)(CONFIG_PATH), "pharmaboost-connect.log");
 var LOG_MAX_BYTES = 2 * 1024 * 1024;
@@ -7438,7 +7447,7 @@ async function postHeartbeat(config) {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = await response.json().catch(() => ({}));
   const postLabel = typeof body.postLabel === "string" ? body.postLabel.replace(/[\r\n]+/g, " ").trim().slice(0, 60) || null : null;
-  return { exportPath: body.exportPath ?? null, syncRequestedAt: body.syncRequestedAt ?? null, robotLook: typeof body.robotLook === "number" ? body.robotLook : null, firstName: cleanFirstName(body.firstName), postLabel };
+  return { exportPath: body.exportPath ?? null, syncRequestedAt: body.syncRequestedAt ?? null, robotLook: typeof body.robotLook === "number" ? body.robotLook : null, firstName: cleanFirstName(body.firstName), postLabel, score: body.score && typeof body.score === "object" ? body.score : null };
 }
 async function openSpace(config, why) {
   try {
@@ -7524,6 +7533,7 @@ async function runPost(config) {
           }
         }
         notices.setRobotLook(settings.robotLook);
+        notices.setScore(settings.score);
         if (settings.postLabel && settings.postLabel !== (config.postLabel ?? "")) {
           config = { ...config, postLabel: settings.postLabel };
           writeConfig(config);
