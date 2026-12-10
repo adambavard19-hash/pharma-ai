@@ -166,6 +166,6 @@ describe("une marque de probiotiques qui fait aussi des soins de peau (fondateur
       expect(result?.category, name).not.toBe("PROBIOTIQUES");
       expect(result?.tags ?? [], name).not.toContain("flore intestinale");
     }
-    expect(classifyProductByName("LACTIBIANE BUCCODENTAIRE 30 CPR A SUCER")?.tags).toContain("hygiène bucco-dentaire");
+    expect(classifyProductByName("LACTIBIANE BUCCODENTAIRE 30 CPR A SUCER")?.tags).not.toContain("flore intestinale");
   });
 });

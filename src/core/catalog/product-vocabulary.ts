@@ -87,7 +87,8 @@ const PATTERNS: Pattern[] = [
     // Les probiotiques de la BOUCHE (flore buccale) : de l'hygiène bucco-dentaire, jamais la flore intestinale (fondateur, 5 nov. 2026).
     test: /\b(lactibiane bucco\w*|bucco ?dentaire|probiotiques? buccal\w*|flore buccale|blis ?k12)\b/,
     category: "HYGIENE",
-    tags: ["hygiène bucco-dentaire"],
+    // Plus d'étiquette d'usage (10 déc. 2026) : « hygiène bucco-dentaire » faisait proposer un dentifrice comme substitut salivaire.
+    tags: [],
     ruleKeys: [],
     confidence: 0.92,
   },
@@ -162,7 +163,7 @@ const PATTERNS: Pattern[] = [
   {
     test: /\b(bouche seche|bouche sèche|artisial|aequasyal|xerostom|bioxtra|biotene|salive|substitut salivaire|hydratant buccal)/,
     category: "HYGIENE",
-    tags: ["bouche sèche", "salive", "hygiène bucco-dentaire"],
+    tags: ["bouche sèche", "salive"],
     ruleKeys: ["dry-mouth-hygiene"],
     confidence: 0.88,
   },

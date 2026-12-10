@@ -703,7 +703,11 @@ const CORE_ADVICE_RULES: AdviceRule[] = [
     kind: "COMFORT",
     // 1.1 (13 oct. 2026) : repli de « antihistamine-dry-throat ». Textes et déclencheurs inchangés ; le comportement change,
     // d'où la version, pour relecture par la pharmacienne.
-    version: "1.1",
+    // 1.2 (10 déc. 2026, fondateur : « je ne veux pas voir du Dentex nulle part ») : elle proposait un dentifrice (DENTEX) sous
+    // ébastine, Fervex Rhume, olanzapine… — l'étiquette « hygiène bucco-dentaire » faisait passer n'importe quel produit de la
+    // bouche pour un substitut salivaire. Seuls les vrais produits « bouche sèche / salive » restent, jamais un dentifrice ; et
+    // la nouvelle version sort la règle des comptoirs tant qu'Adam ou Donna ne l'ont pas revalidée dans Console → Conseils.
+    version: "1.2",
     validation: { status: "PENDING" },
     triggerMode: "CLASS_OR_SIDE_EFFECT",
     needTriggers: ["DRY_MOUTH"],
@@ -719,8 +723,9 @@ const CORE_ADVICE_RULES: AdviceRule[] = [
     therapeuticClasses: ["Antihistaminique", "Antidépresseur", "Neuroleptique"],
     sideEffectTriggers: ["sécheresse buccale", "bouche sèche"],
     basePriority: 44,
-    matchingTags: ["bouche sèche", "salive", "hygiène bucco-dentaire"],
+    matchingTags: ["bouche sèche", "salive"],
     excludeTags: [],
+    productExclude: ["dentifrice", "dentex", "brosse", "fil dentaire"],
     shortReasonTemplate:
       "Sécheresse buccale : effet fréquent de {drug}.",
     rationaleTemplate:
