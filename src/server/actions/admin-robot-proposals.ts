@@ -120,8 +120,16 @@ export async function searchRobotEquivalentsAction(payload: z.input<typeof idSch
   await requirePlatformSession();
   const parsed = idSchema.safeParse(payload);
   if (!parsed.success) return fail("Suggestion invalide.");
-  const result = await searchRobotEquivalents(parsed.data.id);
+  // Une panne de l'IA (crédit Anthropic épuisé, service indisponible) donne un message, jamais une page qui plante (13 déc. 2026).
+  const result = await searchRobotEquivalents(parsed.data.id).catch((error: unknown) => ({ error: aiFailureMessage(error) }));
   if ("error" in result) return fail(result.error);
   revalidatePath("/admin/conseils");
   return ok(null, result.found > 0 ? `${result.found} produit${result.found > 1 ? "s" : ""} similaire${result.found > 1 ? "s" : ""} trouvé${result.found > 1 ? "s" : ""}.` : "Aucun produit similaire dans les stocks des pharmacies.");
+}
+
+function aiFailureMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (/credit balance is too low/i.test(text)) return "Le crédit de l'IA (Anthropic) est épuisé : la recherche reprendra dès qu'il sera rechargé.";
+  if (/overloaded|529|timeout|ECONN|fetch failed/i.test(text)) return "L'IA ne répond pas pour l'instant : réessayez dans quelques minutes.";
+  return "La recherche n'a pas pu aboutir : réessayez dans quelques minutes.";
 }
