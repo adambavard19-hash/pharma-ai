@@ -6,7 +6,7 @@ import { submitSiteLeadAction } from "@/server/actions/site-leads";
 import { ESTIMATE_ASSUMPTIONS, estimateAdditionalRevenue } from "@/core/pricing/revenue-estimate";
 import type { DemoDay } from "@/core/site/demo-slots";
 import { cn } from "@/lib/utils";
-import { Count, ExampleMark, Glass, Grad, Kick, Lead, Title, d, euros } from "../presentation/kit";
+import { Count, ExampleMark, Glass, Grad, Kick, Lead, Phone, Title, d, euros } from "../presentation/kit";
 import { LiveSale, OpenCards } from "../presentation/live-sale";
 import { VISIT_DRUG, VISIT_ITEMS } from "./sale";
 
@@ -110,7 +110,7 @@ export function VisitTrustSlide() {
   const cards = [
     { icon: <BadgeCheck className="size-9" />, title: "Validé un par un", text: "Chaque conseil est relu et validé par notre pharmacienne, avec le produit précis à proposer. Rien n'arrive au comptoir sans elle." },
     { icon: <Users className="size-9" />, title: "Le pharmacien décide", text: "PharmaBoost propose, votre équipe choisit. La boîte bipée passe en « Vendu », sans un clic de plus." },
-    { icon: <Mail className="size-9" />, title: "Le bilan au patient", text: "Avec son accord, il reçoit ce qu'il a pris, comment et pourquoi, au nom de votre pharmacie. Puis un rappel avant la fin de sa cure." },
+    { icon: <Store className="size-9" />, title: "Vous gardez la main", text: "Vos laboratoires préférés, votre surstock à écouler, vos challenges : la bannière suit vos choix, toujours dans votre stock." },
     { icon: <ShieldCheck className="size-9" />, title: "Aucun dossier patient", text: "Aucune fiche n'est créée. L'adresse e-mail est effacée après l'envoi. Une aide au conseil, jamais un diagnostic." },
   ];
   return (
@@ -208,7 +208,7 @@ export function VisitSimulatorSlide({ value, onChange }: { value: Simulation; on
 type Form = { firstName: string; lastName: string; pharmacy: string; city: string; phone: string; email: string };
 const EMPTY: Form = { firstName: "", lastName: "", pharmacy: "", city: "", phone: "", email: "" };
 
-export function VisitBookingSlide({ days, salesRepCode, simulation }: { days: DemoDay[]; salesRepCode: string; simulation: Simulation }) {
+export function VisitBookingSlide({ days, salesRepCode, simulation, presenter }: { days: DemoDay[]; salesRepCode: string; simulation: Simulation; presenter: string | null }) {
   const [form, setForm] = useState<Form>(EMPTY);
   const [slot, setSlot] = useState<string | null>(null);
   const [day, setDay] = useState(0);
@@ -239,7 +239,7 @@ export function VisitBookingSlide({ days, salesRepCode, simulation }: { days: De
       phone: form.phone,
       city: form.city,
       postCount: simulation.counters,
-      message: `Rencontré en pharmacie, lors d'une visite (présentation PharmaBoost sur iPad). Simulation : ${simulation.clients} clients par jour, ${simulation.counters} comptoir(s), estimation ${euros(Math.round(estimate.perMonthCents / 100))} par mois.`,
+      message: `${presenter ? `Présenté par ${presenter} · ` : ""}Rencontré en pharmacie, lors d'une visite (présentation PharmaBoost sur iPad). Simulation : ${simulation.clients} clients par jour, ${simulation.counters} comptoir(s), estimation ${euros(Math.round(estimate.perMonthCents / 100))} par mois.`,
       salesRepCode,
       demoAt: withSlot && slot ? slot : "",
     }).catch(() => null);
@@ -278,6 +278,7 @@ export function VisitBookingSlide({ days, salesRepCode, simulation }: { days: De
           Une démo, <Grad>sur votre poste.</Grad>
         </Title>
         <Lead className="text-[21px]">20 minutes, avec votre équipe. Vous recevez tout de suite la confirmation par e-mail.</Lead>
+        {presenter && <p className="pz-in mt-4 text-[18px] font-semibold text-brand-800" style={d(300)}>Votre contact PharmaBoost : {presenter}</p>}
         <ul className="mt-8 space-y-3 text-[19px] text-text-primary">
           {[
             { icon: <CalendarClock className="size-5" />, text: "Le créneau qui vous arrange" },
@@ -341,6 +342,103 @@ export function VisitBookingSlide({ days, salesRepCode, simulation }: { days: De
           </button>
         </div>
       </Glass>
+    </div>
+  );
+}
+
+/* 7 ------------------------------------------------------------------ */
+type PatientTab = "bilan" | "cures" | "offres";
+
+/**
+ * Le patient repart avec son bilan conseil, et le retrouve dans l'appli PharmaBoost (fondateur, 15 déc. 2026 : « tu as oublié
+ * de parler de l'application avec le bilan conseil »). La même vente que la bannière, sans marque ; trois onglets à toucher.
+ */
+export function VisitPatientSlide() {
+  const [tab, setTab] = useState<PatientTab>("bilan");
+  const line = (name: string, why: string, when: string, advice: boolean, delay: number) => (
+    <li className="pz-in py-2.5" style={d(delay)}>
+      <p className={advice ? "text-[15px] font-semibold text-brand-800" : "font-mono text-[14px] font-semibold text-text-primary"}>{name}</p>
+      <p className="text-[13px] text-text-secondary">{why}</p>
+      <span className="mt-1 inline-block rounded-md bg-brand-50 px-2 py-0.5 text-[12px] text-brand-900">{when}</span>
+    </li>
+  );
+  const tabs = [
+    { id: "bilan", label: "Le bilan conseil", line: "Ce qu'il a pris, comment et pourquoi", icon: <Mail className="size-5" /> },
+    { id: "cures", label: "Les cures", line: "Un rappel avant la fin, à votre nom", icon: <CalendarClock className="size-5" /> },
+    { id: "offres", label: "Les offres", line: "Valables seulement chez vous", icon: <Star className="size-5" /> },
+  ] as const;
+  return (
+    <div className={cn(PAD, "grid grid-cols-[1fr_390px_380px] items-center gap-12")}>
+      <div>
+        <Kick>Le patient · le bilan et l&apos;appli</Kick>
+        <Title className="text-[52px]">
+          Il repart avec <Grad>son bilan conseil.</Grad>
+        </Title>
+        <Lead className="text-[22px]">Par e-mail, avec son accord, au nom de votre pharmacie. Il le retrouve dans l&apos;appli PharmaBoost, avec ses cures et vos offres : il revient chez vous.</Lead>
+      </div>
+      <div className="pz-in" style={d(250)}>
+        <Phone width={370}>
+          <div key={tab} className="pz-fade min-h-[560px] px-5 pt-4 pb-6">
+            {tab === "bilan" && (
+              <>
+                <p className="text-center text-[11px] font-bold tracking-[0.14em] text-brand-700 uppercase">Votre pharmacie · PharmaBoost</p>
+                <p className="mt-1 text-center text-[19px] font-bold text-text-primary">Votre bilan conseil</p>
+                <ul className="mt-3 divide-y divide-border-subtle">
+                  {line("ISOTRÉTINOÏNE 20 mg", "Votre traitement", "Selon l'ordonnance", false, 250)}
+                  {line("Hydratant oculaire", "Conseil : yeux secs sous traitement", "Matin et soir", true, 370)}
+                  {line("Baume lèvres réparateur", "Conseil : lèvres sèches", "Plusieurs fois par jour", true, 490)}
+                  {line("Routine peau · 3 produits", "Nettoyer, hydrater, protéger", "Matin et soir", true, 610)}
+                </ul>
+              </>
+            )}
+            {tab === "cures" && (
+              <>
+                <p className="text-[21px] font-bold text-[#0F2B26]">Mes cures</p>
+                {[
+                  { name: "Routine peau", left: "Matin et soir · encore 3 semaines" },
+                  { name: "Hydratant oculaire", left: "Encore 9 jours" },
+                ].map((cure, i) => (
+                  <div key={cure.name} className="pz-in mt-3 rounded-2xl bg-white px-4 py-4 shadow-sm" style={d(150 + i * 150)}>
+                    <p className="text-[15px] font-semibold text-[#0F2B26]">{cure.name}</p>
+                    <p className="text-[13px] text-[#64748B]">{cure.left}</p>
+                  </div>
+                ))}
+                <div className="pz-pop mt-4 rounded-xl bg-brand-600 px-4 py-3 text-[14px] font-semibold text-white" style={d(600)}>
+                  Rappel 7 jours avant la fin de la cure : il revient dans votre pharmacie.
+                </div>
+              </>
+            )}
+            {tab === "offres" && (
+              <>
+                <p className="text-[12px] font-semibold tracking-[0.08em] text-[#0E8A7B] uppercase">Mes offres</p>
+                <p className="mt-1 text-[21px] font-bold text-[#0F2B26]">Votre pharmacie</p>
+                <div className="pz-drop mt-4 rounded-2xl bg-white p-5 shadow-sm">
+                  <span className="inline-flex rounded-full bg-[#E8FF9C] px-2.5 py-1 text-[12px] font-bold text-[#3D4F00]">Offre de la pharmacie</span>
+                  <p className="mt-3 text-[34px] leading-none font-extrabold text-[#0F2B26]">-20 %</p>
+                  <p className="mt-1 text-[15px] font-semibold text-[#0F2B26]">Sur la gamme solaire</p>
+                  <p className="mt-3 text-[12px] text-[#64748B]">À montrer au comptoir</p>
+                </div>
+                <div className="pz-in mt-3 rounded-2xl bg-white p-4 shadow-sm" style={d(200)}>
+                  <span className="inline-flex rounded-full bg-brand-50 px-2.5 py-1 text-[12px] font-bold text-brand-800">Offre laboratoire partenaire</span>
+                  <p className="mt-2 text-[15px] font-semibold text-[#0F2B26]">Valable seulement en pharmacie PharmaBoost</p>
+                </div>
+              </>
+            )}
+          </div>
+        </Phone>
+      </div>
+      <div className="space-y-3" data-int="">
+        {tabs.map((t, i) => (
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={cn("pz-right flex w-full items-center gap-4 rounded-3xl border p-5 text-left transition-all", tab === t.id ? "border-brand-300 bg-white shadow-xl" : "border-white/70 bg-white/45 backdrop-blur-md")} style={d(400 + i * 120)}>
+            <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl", tab === t.id ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700")}>{t.icon}</span>
+            <span>
+              <span className="block text-[20px] font-bold text-text-primary">{t.label}</span>
+              <span className="block text-[15px] text-text-secondary">{t.line}</span>
+            </span>
+          </button>
+        ))}
+        <ExampleMark className="block pt-2 text-center" />
+      </div>
     </div>
   );
 }

@@ -15,11 +15,18 @@ export const metadata: Metadata = {
 
 export const viewport = { themeColor: "#EAF3EF" };
 
-export default async function VisitPage({ searchParams }: { searchParams: Promise<{ commercial?: string }> }) {
-  const { commercial } = await searchParams;
+/** `?par=donna` → « Donna » : qui présente, noté sur chaque démo réservée (lettres seulement, jamais une saisie libre). */
+function presenterOf(value: string | undefined): string | null {
+  const name = typeof value === "string" ? value.trim().slice(0, 30) : "";
+  if (!/^[a-zà-öø-ÿ][a-zà-öø-ÿ' -]*$/i.test(name)) return null;
+  return name.replace(/(^|[ -])(\p{L})/gu, (_m, sep: string, letter: string) => sep + letter.toUpperCase());
+}
+
+export default async function VisitPage({ searchParams }: { searchParams: Promise<{ commercial?: string; par?: string }> }) {
+  const { commercial, par } = await searchParams;
   // Les créneaux libres, lus à chaque ouverture : ceux qu'une autre officine a pris sont grisés.
   await connection();
   const days = await loadDemoSlots().catch(() => []);
   const rep = typeof commercial === "string" && commercial.length <= 40 ? await prisma.salesRep.findFirst({ where: { id: commercial, isActive: true }, select: { id: true } }).catch(() => null) : null;
-  return <VisitDeck days={days} salesRepCode={rep?.id ?? ""} />;
+  return <VisitDeck days={days} salesRepCode={rep?.id ?? ""} presenter={presenterOf(par)} />;
 }
