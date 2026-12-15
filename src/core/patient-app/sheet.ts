@@ -109,7 +109,11 @@ export type ParaSheet = { kind: "PARA"; ean: string; name: string; brand: string
 export type PatientAdvice = {
   title: string;
   reason: string;
-  products: { id: string; name: string; brand: string | null; imageUrl: string | null; partner: boolean }[];
+  /**
+   * `inHomePharmacy` : le produit est en rayon dans la pharmacie de référence du patient (fondateur, 15 déc. 2026). Jamais la
+   * quantité ni le prix : seulement « disponible dans votre pharmacie ».
+   */
+  products: { id: string; name: string; brand: string | null; imageUrl: string | null; partner: boolean; inHomePharmacy?: boolean }[];
 };
 
 /** Un produit proposable au grand public : ni code CIP (médicament), ni condition de délivrance. */

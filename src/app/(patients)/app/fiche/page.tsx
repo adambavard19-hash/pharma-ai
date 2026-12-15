@@ -5,6 +5,7 @@ import { adviceForSpecialty, lookupProductByCode, lookupSpecialty } from "@/serv
 import type { DrugSheet, ParaSheet, PatientAdvice } from "@/core/patient-app/sheet";
 import { ACCENT, Card, Dna, GRAD, NotAdvice, SectionTitle } from "../_components/ui";
 import { AddToCabinet } from "../_components/add-to-cabinet";
+import { getAppMember } from "../_components/member";
 
 export const metadata: Metadata = { title: "Fiche" };
 
@@ -26,7 +27,10 @@ export default async function FichePage({ searchParams }: { searchParams: Promis
       specialtyId = result.specialtyId;
     }
   }
-  const advice = specialtyId ? await adviceForSpecialty(specialtyId) : [];
+  // La pharmacie de référence du patient (Ma pharmacie) : les conseils disent ce qui est en rayon chez elle.
+  const member = await getAppMember();
+  const home = member?.homePharmacy ?? null;
+  const advice = specialtyId ? await adviceForSpecialty(specialtyId, { homePharmacyId: home?.id ?? null }) : [];
 
   return (
     <div className="relative">
@@ -87,7 +91,7 @@ export default async function FichePage({ searchParams }: { searchParams: Promis
             Notice et fiche officielles <ExternalLink className="size-4" aria-hidden="true" />
           </a>
           <AddToCabinet name={sheet.name} code={typeof params.code === "string" ? params.code.slice(0, 40) : null} />
-          <Advice advice={advice} />
+          <Advice advice={advice} home={home} />
           <NotAdvice />
         </div>
       )}
@@ -114,11 +118,21 @@ function FindButtons() {
   );
 }
 
-function Advice({ advice }: { advice: PatientAdvice[] }) {
+function Advice({ advice, home }: { advice: PatientAdvice[]; home: { id: string; name: string; city: string | null } | null }) {
   if (advice.length === 0) return null;
   return (
     <>
       <SectionTitle>Le conseil qui l&apos;accompagne</SectionTitle>
+      {home ? (
+        <p className="mt-1 text-[12.5px] text-[#4B6A62]">
+          Votre pharmacie : <strong>{home.name}</strong>
+          {home.city ? `, ${home.city}` : ""}
+        </p>
+      ) : (
+        <Link href="/app/ma-pharmacie" className="mt-1 block text-[12.5px] font-semibold" style={{ color: ACCENT }}>
+          Choisissez votre pharmacie pour savoir ce qu&apos;elle a en rayon →
+        </Link>
+      )}
       {advice.map((item) => (
         <Card key={item.title} className="mt-2.5">
           <p className="text-[15px] font-bold">{item.title}</p>
@@ -132,7 +146,11 @@ function Advice({ advice }: { advice: PatientAdvice[] }) {
                     <span className="block truncate text-[14px] font-bold">{product.name}</span>
                     {product.brand && <span className="block text-[12px] text-[#64748B]">{product.brand}</span>}
                   </span>
-                  {product.partner && <span className="rounded-full bg-[#F1E8FF] px-2 py-0.5 text-[10px] font-bold text-[#6D28D9] uppercase">Partenaire</span>}
+                  {product.inHomePharmacy ? (
+                    <span className="shrink-0 rounded-full bg-[#E8F6F0] px-2 py-1 text-[10.5px] font-bold text-[#0E7A4E]">● Dans votre pharmacie</span>
+                  ) : (
+                    product.partner && <span className="rounded-full bg-[#F1E8FF] px-2 py-0.5 text-[10px] font-bold text-[#6D28D9] uppercase">Partenaire</span>
+                  )}
                 </li>
               ))}
             </ul>

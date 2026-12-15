@@ -10,6 +10,7 @@ import type { CatalogProduct, PatientContext } from "@/core/ai/types";
 import { buildDrugSheet, isParapharmacy, normalizeScannedCode, type DrugSheet, type ParaSheet, type PatientAdvice } from "@/core/patient-app/sheet";
 import { searchSpecialties } from "./drug-identification";
 import { loadCentralAdvice } from "./central-advice";
+import { loadCatalogSnapshot } from "./catalog";
 
 /**
  * L'appli grand public (phase 1, 21 oct. 2026) : la fiche d'une boîte scannée et ses conseils de parapharmacie.
@@ -157,22 +158,22 @@ async function partnerCatalog(): Promise<{ catalog: CatalogProduct[]; brands: Ma
  * décisions de la console), sur le catalogue des marques partenaires. Un besoin sans produit partenaire reste affiché,
  * sans produit : « demandez conseil à votre pharmacien ». Famille officielle inconnue : aucun conseil (rien n'est deviné).
  */
-export async function adviceForSpecialty(specialtyId: string): Promise<PatientAdvice[]> {
+export async function adviceForSpecialty(specialtyId: string, options: { homePharmacyId?: string | null } = {}): Promise<PatientAdvice[]> {
   const specialty = await prisma.drugSpecialty.findUnique({ where: { id: specialtyId }, select: { name: true, cisCode: true, pharmaceuticalForm: true, compositions: { where: { nature: { in: ["FT", "SA"] } }, select: { substanceLabel: true, nature: true } } } });
   if (!specialty) return [];
   const official = officialAtcForCis(specialty.cisCode);
   if (!official) return [];
   const substance = specialty.compositions.find((item) => item.nature === "FT")?.substanceLabel ?? specialty.compositions[0]?.substanceLabel ?? null;
   const name = specialty.name.split(",")[0].trim();
-  const [{ catalog }, central] = await Promise.all([partnerCatalog(), loadCentralAdvice()]);
+  const [{ catalog }, central, ruleEquivalents, home] = await Promise.all([partnerCatalog(), loadCentralAdvice(), loadRuleEquivalents().catch(() => ({})), homePharmacyCatalog(options.homePharmacyId)]);
   const key = name.toLowerCase();
   const classification = { lineIndex: 0, substance, atcCode: official.atcCode, therapeuticClass: official.therapeuticClass, commonSideEffects: [], confidence: 1, source: "OFFICIAL" as const };
   const understanding = deriveUnderstanding({ drugs: [classification], patient: { ageYears: null, sex: "UNSPECIFIED", isPregnant: null, isBreastfeeding: null }, providerId: "appli-patients", model: "aucun" });
-  const result = runAnalysisPipeline({
+  const run = (shelf: CatalogProduct[]) => runAnalysisPipeline({
     lines: [{ lineIndex: 0, drugName: name, posology: null, durationDays: null, confirmed: true }],
     knowledge: new Map([[key, classifiedDrugKnowledge({ key, drugName: name, form: specialty.pharmaceuticalForm, classification, publishedSubstance: substance, model: "aucun" })]]),
     patient: PUBLIC_PATIENT,
-    catalog,
+    catalog: shelf,
     rules: [],
     history: {},
     explanations: [],
@@ -182,23 +183,47 @@ export async function adviceForSpecialty(specialtyId: string): Promise<PatientAd
     usedSimulatedProviders: false,
     disabledRuleKeys: central.removed,
     customRules: central.custom,
-    ruleEquivalents: await loadRuleEquivalents().catch(() => ({})),
+    ruleEquivalents,
     onlyValidatedProducts: true,
   });
+  const result = run(catalog);
   const byId = new Map(catalog.map((product) => [product.id, product]));
-  return result.opportunities
+  // La pharmacie de référence du patient : le même moteur, sur SON stock (seuls les produits validés pour le conseil, en rayon).
+  const homeResult = home ? run(home) : null;
+  const homeById = new Map((home ?? []).map((product) => [product.id, product]));
+  const inHome = (opportunityKey: string) =>
+    (homeResult?.recommendations ?? [])
+      .filter((recommendation) => recommendation.opportunityKey === opportunityKey)
+      .map((recommendation) => homeById.get(recommendation.productId))
+      .filter((product): product is CatalogProduct => Boolean(product) && product!.stockQuantity > 0 && isParapharmacy(product!));
+  const opportunities = [...result.opportunities, ...(homeResult?.opportunities ?? []).filter((o) => !result.opportunities.some((r) => r.key === o.key))];
+  return opportunities
     .filter((opportunity) => !opportunity.isBlocked)
     .sort((a, b) => b.priority - a.priority)
     .slice(0, MAX_PATIENT_ADVICE)
-    .map((opportunity) => ({
-      title: opportunity.title,
-      reason: opportunity.shortReason,
-      products: result.recommendations
+    .map((opportunity) => {
+      const local = inHome(opportunity.key).map((product) => ({ id: `home-${product.id}`, name: product.name, brand: product.brand, imageUrl: product.imageUrl, partner: false, inHomePharmacy: true }));
+      const names = new Set(local.map((product) => product.name.toLowerCase()));
+      const partners = result.recommendations
         .filter((recommendation) => recommendation.opportunityKey === opportunity.key)
         .map((recommendation) => byId.get(recommendation.productId))
         .filter((product): product is CatalogProduct => Boolean(product) && isParapharmacy(product!))
-        .map((product) => ({ id: product.id, name: product.name, brand: product.brand, imageUrl: product.imageUrl, partner: true })),
-    }));
+        .filter((product) => !names.has(product.name.toLowerCase()))
+        .map((product) => ({ id: product.id, name: product.name, brand: product.brand, imageUrl: product.imageUrl, partner: true }));
+      return { title: opportunity.title, reason: opportunity.shortReason, products: [...local, ...partners].slice(0, 3) };
+    });
+}
+
+/**
+ * Le stock de la pharmacie de référence du patient, pour « disponible dans votre pharmacie » (fondateur, 15 déc. 2026). Une
+ * officine cliente active seulement, jamais la démonstration. Rien du stock ne sort que le nom des produits en rayon.
+ */
+async function homePharmacyCatalog(pharmacyId: string | null | undefined): Promise<CatalogProduct[] | null> {
+  if (!pharmacyId) return null;
+  const pharmacy = await prisma.pharmacy.findFirst({ where: { id: pharmacyId, isActive: true, isDemo: false }, select: { id: true, organizationId: true } });
+  if (!pharmacy) return null;
+  const products = await loadCatalogSnapshot({ pharmacyId: pharmacy.id, organizationId: pharmacy.organizationId, userId: "appli-patients" }).catch(() => null);
+  return products && products.length > 0 ? products : null;
 }
 
 /** Les pharmacies PharmaBoost, pour « Trouver une pharmacie » : les officines clientes actives (hors démonstration). */
