@@ -50,6 +50,8 @@ export const WIPED_MODELS = [
   "cureReminder",
   // Les accords pour les offres partenaires (la démonstration n'en propose pas ; s'il en existait, ils ne survivent pas).
   "patientPartnerConsent",
+  // Les avis des patients et les attestations de conseiller : de l'activité, la démonstration repart sans.
+  "patientReview", "advisorCertificate",
 ] as const;
 
 /** Ce qui porte un `pharmacyId` et que la réinitialisation conserve : la structure de l'officine, jamais son activité. */

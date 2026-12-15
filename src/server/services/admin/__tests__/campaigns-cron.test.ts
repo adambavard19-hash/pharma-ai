@@ -30,7 +30,8 @@ vi.mock("@/server/services/patient-news", () => ({ resumeStuckAnnouncements: moc
 vi.mock("@/server/services/counter-results", () => ({ sendMonthlyCounterReports: mocks.sendMonthlyCounterReports }));
 vi.mock("@/server/services/cure-reminders", () => ({ sendDueCureReminders: async () => ({ due: 0, sent: 0, failed: 0, cancelled: 0, stoppedEarly: false }) }));
 vi.mock("@/server/services/launch-day", () => ({ sendAutomaticLaunchDays: async () => ({ day: "", pharmacies: 0, sent: 0, failed: 0 }) }));
-vi.mock("@/server/services/weekly-digest", () => ({ sendDailyDigests: async () => ({ day: "2026-10-15", pharmacies: 0, sent: 0, skipped: 0, failed: 0, stoppedEarly: false }) }));
+vi.mock("@/server/services/weekly-digest", () => ({ sendDailyDigests: async () => ({ day: "2026-10-15", pharmacies: 0, sent: 0, skipped: 0, failed: 0, stoppedEarly: false }), sendMorningCoaching: async () => ({ day: "2026-10-15", sent: 0, skipped: 0, failed: 0, stoppedEarly: false }) }));
+vi.mock("@/server/services/app-member-emails", () => ({ sendDueAppEmails: async () => ({ sent: 0, failed: 0 }) }));
 vi.mock("@/server/services/counter-window", () => ({ purgeCounterEmails: mocks.purgeCounterEmails }));
 vi.mock("@/server/services/stock-learning", () => ({ runStockLearningPass: mocks.runStockLearningPass }));
 vi.mock("@/server/services/stock-learning-chain", () => ({ scheduleLearningContinuation: mocks.scheduleLearningContinuation }));
@@ -101,6 +102,8 @@ describe("passage complet", () => {
       counterEmails: { erased: 2, moreToDo: false },
       counterReports: { month: "2026-09", pharmacies: 0, sent: 0, skipped: 0, failed: 0 },
       cureReminders: { due: 0, sent: 0, failed: 0, cancelled: 0, stoppedEarly: false },
+      morningCoaching: { day: "2026-10-15", sent: 0, skipped: 0, failed: 0, stoppedEarly: false },
+      appEmails: { sent: 0, failed: 0 },
       offerAlerts: null,
       weeklyDigests: { day: "2026-10-15", pharmacies: 0, sent: 0, skipped: 0, failed: 0, stoppedEarly: false },
       launchDays: { day: "", pharmacies: 0, sent: 0, failed: 0 },
