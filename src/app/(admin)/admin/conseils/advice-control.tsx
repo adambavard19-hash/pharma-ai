@@ -19,6 +19,7 @@ import { GammePicker } from "./gamme-picker";
 import { VidalMarketPicker } from "./vidal-market-picker";
 import { RoutePicker } from "./route-picker";
 import { routesLabel } from "@/core/associations/routes";
+import { RuleProducts, type RuleProduct } from "./rule-products";
 import { AssociationEditForm, EditHistory, MedicineTriggerPicker, RevertButton, RuleEditForm, type HistoryLine } from "./edit-forms";
 
 /**
@@ -27,7 +28,7 @@ import { AssociationEditForm, EditHistory, MedicineTriggerPicker, RevertButton, 
  * valider, modifier, supprimer (on peut rétablir), revenir à la version d'origine.
  */
 
-export type RuleCard = Omit<CentralRuleView, "decidedAt" | "modified"> & { decidedAt: string | null; modified: { by: string | null; at: string | null; codeChangedSince: boolean } | null; history: HistoryLine[]; fromRobot: boolean };
+export type RuleCard = Omit<CentralRuleView, "decidedAt" | "modified"> & { decidedAt: string | null; modified: { by: string | null; at: string | null; codeChangedSince: boolean } | null; history: HistoryLine[]; fromRobot: boolean; products: RuleProduct[] };
 export type AssociationCard = Omit<CentralAssociationView, "decidedAt" | "createdAt"> & { decidedAt: string | null; createdAt: string; modified: { by: string | null; at: string } | null; history: HistoryLine[]; fromRobot: boolean };
 
 type Decision = "VALIDATE" | "REMOVE" | "RESTORE";
@@ -158,6 +159,7 @@ export function RuleItem({ rule, choices }: { rule: RuleCard; choices: Choices }
             <dt className="font-medium text-text-secondary">Ce que dit le pharmacien</dt>
             <dd className="text-text-primary">« {rule.script} »</dd>
           </dl>
+          {rule.status !== "REMOVED" && <RuleProducts ruleKey={rule.ruleKey} ruleTitle={rule.title} products={rule.products} />}
 
           <FeedbackLine feedback={rule.feedback} />
 

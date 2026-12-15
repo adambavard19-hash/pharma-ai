@@ -68,6 +68,23 @@ describe("un conseil déclenché par un médicament accepte ses équivalents val
   });
 });
 
+describe("au comptoir, un conseil ne propose QUE ses produits validés (Donna, 15 déc. 2026)", () => {
+  const tagged = product({ id: "lacti", name: "LACTIBIANE ATB Gél B/10", ean: "3401000000001", category: "PROBIOTIQUES", matchingTags: ["probiotique", "flore intestinale"], stockQuantity: 5 });
+  const other = product({ id: "ultra", name: "ULTRA-LEVURE 200 mg gél", ean: "3400930000002", category: "PROBIOTIQUES", matchingTags: ["probiotique", "flore intestinale"], stockQuantity: 5 });
+
+  it("sans produit validé, rien n'est proposé — même un produit du bon rayon", () => {
+    const out = analyse([AMOXICILLINE], [tagged, other], { onlyValidatedProducts: true, ruleEquivalents: {} });
+    expect(out.recommendations.map((r) => r.productId)).toEqual([]);
+  });
+
+  it("avec un produit validé, seul celui-là sort ; l'autre du même rayon jamais", () => {
+    const keys = analyse([AMOXICILLINE], [tagged, other]).opportunities.map((o) => o.ruleKey ?? o.key);
+    const ruleKey = keys.find((key) => key === "digestive-tolerance-antibiotics") ?? keys[0];
+    const out = analyse([AMOXICILLINE], [tagged, other], { onlyValidatedProducts: true, ruleEquivalents: { [ruleKey]: ["3400930000002"] } });
+    expect(out.recommendations.map((r) => r.productId)).toEqual(["ultra"]);
+  });
+});
+
 describe("la recherche des équivalents", () => {
   const target: EquivalentTarget = { key: "rule:x", label: "Probiotique sous antibiotique", need: "", category: "PROBIOTIQUES", tags: ["probiotique"], preferWords: ["lactibiane atb"], referenceEan: null, referenceName: null };
 

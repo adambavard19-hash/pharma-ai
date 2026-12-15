@@ -3,6 +3,7 @@ import { prisma } from "@/server/db/client";
 import { PRODUCT_CATEGORY_LABELS } from "@/config/catalog";
 import { ADVICE_RULES } from "@/core/ai/engines/advice";
 import { runAnalysisPipeline } from "@/core/ai/pipeline";
+import { loadRuleEquivalents } from "@/server/services/advice-equivalents";
 import { classifiedDrugKnowledge } from "@/core/ai/classified-knowledge";
 import { deriveUnderstanding } from "@/core/understanding";
 import { CENTRAL_STATUS_LABELS } from "@/core/ai/central-advice-constants";
@@ -240,6 +241,8 @@ export async function previewMedicineAdvice(pharmacyId: string, specialtyId: str
     usedSimulatedProviders: false,
     disabledRuleKeys: central.removed,
     customRules: central.custom,
+    ruleEquivalents: await loadRuleEquivalents().catch(() => ({})),
+    onlyValidatedProducts: true,
   });
   const productName = new Map(catalog.map((product) => [product.id, product.name]));
   const titleOf = new Map(result.opportunities.map((opportunity) => [opportunity.key, opportunity.title]));

@@ -53,6 +53,7 @@ export default async function AdminAdvicePage({ searchParams }: { searchParams: 
     listEquivalentGroups(),
   ]);
   const ruleTitles = new Map(rules.map((rule) => [rule.ruleKey, rule.title]));
+  const productsByRule = new Map(equivalents.groups.filter((group) => group.targetKey.startsWith("rule:")).map((group) => [group.targetKey.slice("rule:".length), group.items.filter((item) => item.status !== "REMOVED")]));
 
   const items: HubItem[] = [
     ...robot.pending.map((proposal) => ({ type: "robot" as const, facets: robotFacets(proposal), proposal: { ...proposal, decidedAt: proposal.decidedAt ? proposal.decidedAt.toISOString() : null, createdAt: proposal.createdAt.toISOString() } })),
@@ -65,6 +66,7 @@ export default async function AdminAdvicePage({ searchParams }: { searchParams: 
         modified: rule.modified ? { ...rule.modified, at: rule.modified.at ? rule.modified.at.toISOString() : null } : null,
         history: lines(history.get(rule.id)),
         fromRobot: robotKeys.has(rule.ruleKey),
+        products: productsByRule.get(rule.ruleKey) ?? [],
       },
     })),
     ...associations.map((association) => {

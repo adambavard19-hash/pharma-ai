@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/server/db/client";
 import { runAnalysisPipeline } from "@/core/ai/pipeline";
+import { loadRuleEquivalents } from "@/server/services/advice-equivalents";
 import { classifiedDrugKnowledge } from "@/core/ai/classified-knowledge";
 import { deriveUnderstanding } from "@/core/understanding";
 import { classifyProductByName } from "@/core/catalog/product-vocabulary";
@@ -181,6 +182,8 @@ export async function adviceForSpecialty(specialtyId: string): Promise<PatientAd
     usedSimulatedProviders: false,
     disabledRuleKeys: central.removed,
     customRules: central.custom,
+    ruleEquivalents: await loadRuleEquivalents().catch(() => ({})),
+    onlyValidatedProducts: true,
   });
   const byId = new Map(catalog.map((product) => [product.id, product]));
   return result.opportunities

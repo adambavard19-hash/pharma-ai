@@ -155,6 +155,12 @@ export type PipelineInput = {
   customRules?: AdviceRule[];
   /** Les équivalents validés de chaque conseil : clé de la règle → codes-barres (advice_equivalents, « rule:<clé> »). */
   ruleEquivalents?: Record<string, string[]>;
+  /**
+   * Donna (15 déc. 2026, après l'ACCU-CHEK proposé pour la rosuvastatine) : au comptoir, un conseil ne propose QUE les produits
+   * précis validés pour lui dans la console (`ruleEquivalents`) — jamais un produit du stock trouvé par son rayon ou ses
+   * étiquettes. Un conseil sans produit validé ne propose rien.
+   */
+  onlyValidatedProducts?: boolean;
 };
 
 type StageRecorder = {
@@ -556,7 +562,8 @@ export function runAnalysisPipeline(input: PipelineInput): AnalysisResult {
         const ruleKey = opportunity.ruleKey ?? opportunity.key;
         const equivalents = input.ruleEquivalents?.[ruleKey];
         if (equivalents?.length) opportunity.equivalentEans = equivalents;
-        const ruleCatalog = safeCatalog.filter((product) => acceptsProductForRule(ruleKey, product));
+        const allowed = input.onlyValidatedProducts ? new Set(equivalents ?? []) : null;
+        const ruleCatalog = safeCatalog.filter((product) => acceptsProductForRule(ruleKey, product) && (allowed === null || (product.ean !== null && product.ean !== undefined && allowed.has(product.ean))));
         const candidates = findCandidateProducts({ opportunity, catalog: ruleCatalog });
         if (candidates.length === 0) {
           // Distinguer « rien ne correspond » de « ça correspond mais c'est à

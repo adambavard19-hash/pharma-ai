@@ -289,6 +289,12 @@ export async function decideRule(admin: Admin, ruleKey: string, decision: Decisi
   if (!builtIn && existing?.source !== "CUSTOM") return { ok: false, error: "Règle de conseil inconnue." };
 
   const status = DECISION_STATUS[decision];
+  // Donna (15 déc. 2026) : pas de validation sans produit précis. Le comptoir ne propose que les produits validés pour ce
+  // conseil (« Produits proposés au comptoir ») : sans eux, valider ne mettrait rien en ligne — ou, avant, n'importe quoi du stock.
+  if (decision === "VALIDATE") {
+    const products = await prisma.adviceEquivalent.count({ where: { targetKey: `rule:${ruleKey}`, status: "VALIDATED", ean: { notIn: ["aucun", "aucun-catalogue"] } } });
+    if (products === 0) return { ok: false, error: "Choisissez d'abord le ou les produits précis à proposer (« Produits proposés au comptoir »), puis validez." };
+  }
   let title = builtIn?.title ?? "";
   if (builtIn) {
     // Une règle modifiée depuis la console se valide sur SA version (la modification), pas sur celle du code.

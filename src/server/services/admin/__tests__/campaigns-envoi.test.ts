@@ -135,7 +135,8 @@ describe("envoi confirmé", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
-  it("refuse un public vide, et plus de 2 000 destinataires", async () => {
+  // 2 001 destinataires fabriqués : plus lent que les autres quand toute la suite tourne en même temps.
+  it("refuse un public vide, et plus de 2 000 destinataires", { timeout: 30_000 }, async () => {
     const id = seedCampaign();
     setAudience([]);
     expect(await svc.startCampaign(id, "adm_1", 0)).toEqual({ ok: false, error: expect.stringContaining("Aucun destinataire") });

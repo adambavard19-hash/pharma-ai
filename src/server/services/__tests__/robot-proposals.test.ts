@@ -29,6 +29,7 @@ const m = vi.hoisted(() => {
         count: vi.fn(async () => rows.filter((row) => row.status === "PENDING").length),
       },
       pharmacy: { findMany: vi.fn(async () => []) },
+      adviceEquivalent: { upsert: vi.fn(async () => ({})) },
     },
   };
 });

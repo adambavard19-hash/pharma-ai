@@ -10,6 +10,7 @@ import { ADVICE_VOCABULARY } from "@/core/catalog/product-vocabulary";
 const mocks = vi.hoisted(() => ({
   prisma: {
     centralAdviceRule: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+    adviceEquivalent: { count: vi.fn() },
     centralAssociation: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     centralAdviceEdit: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     product: { findMany: vi.fn() },
@@ -38,6 +39,8 @@ const definition = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Un produit précis est choisi : la validation peut passer (Donna, 15 déc. 2026).
+  mocks.prisma.adviceEquivalent.count.mockResolvedValue(1);
   mocks.prisma.centralAdviceRule.findMany.mockResolvedValue([]);
   mocks.prisma.centralAdviceRule.findUnique.mockResolvedValue(null);
   mocks.prisma.centralAdviceEdit.findMany.mockResolvedValue([]);
@@ -118,6 +121,13 @@ describe("valider, supprimer, rétablir une règle", () => {
     expect(call.where).toEqual({ ruleKey: RULE.key });
     expect(call.create).toMatchObject({ ruleKey: RULE.key, source: "BUILT_IN", status: "VALIDATED", ruleVersion: RULE.version, decidedByAdminId: "adm_1", decidedByName: "Donna Benveniste" });
     expect(mocks.recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "central_advice.rule_decided", entityId: RULE.key, platformAdminId: "adm_1", metadata: expect.objectContaining({ decision: "VALIDATE", ruleVersion: RULE.version }) }));
+  });
+
+  it("refuse de valider un conseil sans produit précis choisi (Donna, 15 déc. 2026)", async () => {
+    mocks.prisma.adviceEquivalent.count.mockResolvedValue(0);
+    const result = await decideRule(ADMIN, RULE.key, "VALIDATE");
+    expect(result.ok).toBe(false);
+    expect(mocks.prisma.centralAdviceRule.upsert).not.toHaveBeenCalled();
   });
 
   it("supprime une règle du code : elle n'existe plus nulle part, aucune officine n'est nommée", async () => {

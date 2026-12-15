@@ -60,6 +60,8 @@ export async function validateRobotProposalsAction(payload: z.input<typeof bulkS
   const session = await requirePlatformSession();
   const parsed = bulkSchema.safeParse(payload);
   if (!parsed.success) return fail("Aucune suggestion à valider.");
+  // Donna (15 déc. 2026) : plus de validation en masse — une suggestion à la fois, en la lisant.
+  if (new Set(parsed.data.ids).size > 1) return fail("La validation en masse est arrêtée : validez chaque suggestion une à une.");
   const admin = { id: session.admin.id, fullName: session.admin.fullName };
   let validated = 0;
   let failed = 0;
@@ -109,6 +111,8 @@ export async function decideEquivalentsAction(payload: z.input<typeof equivalent
   const session = await requirePlatformSession();
   const parsed = equivalentDecisionSchema.safeParse(payload);
   if (!parsed.success) return fail("Aucun équivalent choisi.");
+  // Valider se fait un produit à la fois (Donna, 15 déc. 2026) ; écarter ou remettre à relire peut se faire en groupe.
+  if (parsed.data.decision === "VALIDATED" && new Set(parsed.data.ids).size > 1) return fail("La validation en masse est arrêtée : validez chaque produit un à un.");
   const count = await decideEquivalents({ fullName: session.admin.fullName }, parsed.data.ids, parsed.data.decision);
   revalidatePath("/admin/conseils");
   const verb = parsed.data.decision === "VALIDATED" ? "validé" : parsed.data.decision === "REMOVED" ? "écarté" : "remis à relire";

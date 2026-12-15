@@ -451,6 +451,7 @@ export async function analysePrescription(params: {
     disabledRuleKeys: central.removed,
     customRules: central.custom,
     ruleEquivalents,
+    onlyValidatedProducts: true,
     priorityRankings,
     // La compréhension a manqué si aucun modèle n'est branché, ou si l'appel a
     // échoué : le moteur a tourné sur les seules règles, et l'issue le dira.

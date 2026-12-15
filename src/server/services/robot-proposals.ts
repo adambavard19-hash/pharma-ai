@@ -126,6 +126,15 @@ export async function validateRobotProposal(admin: Admin, id: string): Promise<{
       await release();
       return { ok: false, error: created.error };
     }
+    // Le produit que la pharmacienne a sous les yeux en validant devient LE produit précis du conseil (Donna, 15 déc. 2026 :
+    // le comptoir ne propose plus que les produits validés). Sans code-barres, le conseil reste « à relire ».
+    if (row.productEan) {
+      await prisma.adviceEquivalent.upsert({
+        where: { targetKey_ean: { targetKey: `rule:${created.ruleKey}`, ean: row.productEan } },
+        create: { targetKey: `rule:${created.ruleKey}`, targetLabel: draft.definition.title.slice(0, 200), ean: row.productEan, label: row.productName.slice(0, 200), brand: row.productBrand, reason: "Produit de la suggestion validée", status: "VALIDATED", decidedAt: new Date(), decidedByName: admin.fullName },
+        update: { status: "VALIDATED", decidedAt: new Date(), decidedByName: admin.fullName },
+      });
+    }
     await decideRule(admin, created.ruleKey, "VALIDATE");
     centralRef = created.ruleKey;
   } else {

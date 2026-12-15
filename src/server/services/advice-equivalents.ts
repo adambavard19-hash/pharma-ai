@@ -260,15 +260,21 @@ export async function searchPendingRobotEquivalents(max = 5): Promise<{ searched
   return report;
 }
 
-/** À la validation d'une suggestion : ses équivalents gardés (non écartés) passent, validés, au conseil créé. */
+/**
+ * À la validation d'une suggestion : ses équivalents non écartés suivent le conseil créé, CHACUN AVEC SON ÉTAT. Un équivalent
+ * que personne n'a relu reste « à relire » (Donna, 15 déc. 2026 : rien de proposé par l'IA ne se valide tout seul — c'est ainsi
+ * qu'un ACCU-CHEK MOBILE, « équivalent » jamais relu, aurait pu passer au comptoir).
+ */
 export async function carryEquivalents(fromKey: string, toKey: string, toLabel: string, decidedByName: string): Promise<number> {
   const rows = await prisma.adviceEquivalent.findMany({ where: { targetKey: fromKey, ean: { notIn: [NONE, CATALOG_DONE] }, status: { not: "REMOVED" } } });
   let count = 0;
   for (const row of rows) {
+    const reviewed = row.status === "VALIDATED";
+    const state = reviewed ? { status: "VALIDATED" as const, decidedAt: row.decidedAt ?? new Date(), decidedByName: row.decidedByName ?? decidedByName } : { status: "ACTIVE" as const, decidedAt: null, decidedByName: null };
     await prisma.adviceEquivalent.upsert({
       where: { targetKey_ean: { targetKey: toKey, ean: row.ean } },
-      create: { targetKey: toKey, targetLabel: toLabel.slice(0, 200), ean: row.ean, label: row.label, brand: row.brand, reason: row.reason, status: "VALIDATED", decidedAt: new Date(), decidedByName },
-      update: { status: "VALIDATED", decidedAt: new Date(), decidedByName },
+      create: { targetKey: toKey, targetLabel: toLabel.slice(0, 200), ean: row.ean, label: row.label, brand: row.brand, reason: row.reason, ...state },
+      update: state,
     });
     count += 1;
   }
@@ -329,4 +335,19 @@ export async function decideEquivalents(admin: { fullName: string }, ids: string
     data: decision === "ACTIVE" ? { status: "ACTIVE", decidedAt: null, decidedByName: null } : { status: decision, decidedAt: new Date(), decidedByName: admin.fullName },
   });
   return result.count;
+}
+
+// ---------------------------------------------------------------- Les produits précis d'un conseil
+
+/**
+ * « Produits proposés au comptoir » (Donna, 15 déc. 2026) : la pharmacienne choisit UN produit précis pour un conseil déclenché
+ * par un médicament. Il est validé à son nom : au comptoir, le conseil ne propose que ces produits-là.
+ */
+export async function addRuleProduct(admin: { fullName: string }, ruleKey: string, ruleTitle: string, product: { ean: string; name: string; brand: string | null }): Promise<void> {
+  const state = { status: "VALIDATED" as const, decidedAt: new Date(), decidedByName: admin.fullName };
+  await prisma.adviceEquivalent.upsert({
+    where: { targetKey_ean: { targetKey: `rule:${ruleKey}`, ean: product.ean } },
+    create: { targetKey: `rule:${ruleKey}`, targetLabel: ruleTitle.slice(0, 200), ean: product.ean, label: product.name.slice(0, 200), brand: product.brand, reason: `Choisi par ${admin.fullName}`, ...state },
+    update: state,
+  });
 }

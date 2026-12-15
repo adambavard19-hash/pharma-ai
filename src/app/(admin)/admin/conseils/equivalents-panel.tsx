@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { CheckCheck, Loader2, RotateCcw, Search, X } from "lucide-react";
+import { Loader2, RotateCcw, Search, X } from "lucide-react";
 import { decideEquivalentsAction, searchEquivalentsAction } from "@/server/actions/admin-robot-proposals";
 import type { EquivalentGroupView } from "@/server/services/advice-equivalents";
 import { Button } from "@/components/ui/button";
@@ -86,11 +86,6 @@ function EquivalentGroup({ group }: { group: EquivalentGroupView }) {
             <Button size="sm" variant="outline" onClick={research} disabled={pending} leadingIcon={<Search className="size-3.5" />}>
               Rechercher encore
             </Button>
-            {toReview.length > 0 && (
-              <Button size="sm" onClick={() => decide(toReview.map((item) => item.id), "VALIDATED")} disabled={pending} leadingIcon={pending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}>
-                Valider les {toReview.length} équivalents
-              </Button>
-            )}
           </div>
         </div>
         <ul className="divide-y divide-border-subtle">

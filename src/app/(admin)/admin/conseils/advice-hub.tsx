@@ -179,7 +179,7 @@ export function AdviceHub({
         </div>
       )}
 
-      {filter === "ROBOT" && <VidalBar pendingIds={shown.flatMap((item) => (item.type === "robot" && item.proposal.status === "PENDING" ? [item.proposal.id] : []))} />}
+      {filter === "ROBOT" && <VidalBar />}
 
       {medicines.medicines.length > 0 && filter !== "AVOID" && filter !== "FAMILIES" && filter !== "EQUIVALENTS" && (
         <MedicinePanel

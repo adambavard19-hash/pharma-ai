@@ -68,6 +68,8 @@ export function findCandidateProducts(params: {
 
     // Un équivalent validé par Adam ou Donna répond au besoin, quel que soit son nom ou son rayon.
     if (product.ean && opportunity.equivalentEans?.includes(product.ean)) {
+      // Une étape de routine garde son geste : parmi les produits validés de la routine, seul celui qui nettoie va à « Nettoyer ».
+      if (opportunity.routine && tagHits === 0) continue;
       candidates.push({ product, tagHits: Math.max(1, tagHits), categoryMatch: true, preferred: true });
       continue;
     }

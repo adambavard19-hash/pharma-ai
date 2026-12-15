@@ -11,6 +11,7 @@ import { matchesFilter, matchesHubQuery, parseHubQuery, type HubFacets } from "@
 const mocks = vi.hoisted(() => ({
   prisma: {
     centralAdviceRule: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+    adviceEquivalent: { count: vi.fn() },
     centralAssociation: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     centralAdviceEdit: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     robotRuleProposal: { findMany: vi.fn() },
@@ -37,6 +38,8 @@ const values = (change: Record<string, unknown> = {}) => ({ ...editValuesOf(THRO
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Un produit précis est choisi : la validation peut passer (Donna, 15 déc. 2026).
+  mocks.prisma.adviceEquivalent.count.mockResolvedValue(1);
   mocks.prisma.centralAdviceRule.findMany.mockResolvedValue([]);
   mocks.prisma.centralAdviceRule.findUnique.mockResolvedValue(null);
   mocks.prisma.centralAdviceEdit.findMany.mockResolvedValue([]);

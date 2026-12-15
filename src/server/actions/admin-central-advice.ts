@@ -7,6 +7,7 @@ import { addCentralAssociation, addCustomRule, decideCentralAssociation, decideR
 import { previewMedicineAdvice, resolveMedicineSearch, type AdvicePreview, type MedicineSearch } from "@/server/services/advice-hub";
 import { createTriggerFamily, previewFamilyTerms, setTriggerFamilyMember, setTriggerFamilyRemoved, updateTriggerFamily, type FamilyProduct } from "@/server/services/trigger-families";
 import { saveFamilyRanking } from "@/server/services/advice-priorities";
+import { addRuleProduct } from "@/server/services/advice-equivalents";
 import { fail, ok, type ActionResult } from "./types";
 
 /**
@@ -210,4 +211,16 @@ export async function saveAdvicePrioritiesAction(payload: { code: string; ruleKe
   if (!result.ok) return fail(result.error);
   revalidatePath("/admin/conseils/priorites");
   return ok(null, parsed.data.ruleKeys.length === 0 ? `${result.label} : retour à l'ordre de PharmaBoost.` : `${result.label} : votre ordre est enregistré, pour toutes les pharmacies, dès la prochaine vente.`);
+}
+
+const ruleProductSchema = z.object({ ruleKey: z.string().min(1).max(120), ruleTitle: z.string().min(1).max(200), product: z.object({ ean: z.string().regex(/^\d{7,14}$/), name: z.string().min(1).max(200), brand: z.string().max(120).nullable() }) });
+
+/** « Produits proposés au comptoir » : ajouter UN produit précis à un conseil (Donna, 15 déc. 2026). */
+export async function addRuleProductAction(payload: z.input<typeof ruleProductSchema>): Promise<ActionResult<null>> {
+  const session = await requirePlatformSession();
+  const parsed = ruleProductSchema.safeParse(payload);
+  if (!parsed.success) return fail("Produit invalide.");
+  await addRuleProduct({ fullName: session.admin.fullName }, parsed.data.ruleKey, parsed.data.ruleTitle, parsed.data.product);
+  revalidatePath("/admin/conseils");
+  return ok(null, `${parsed.data.product.name} : ajouté, proposé au comptoir dès que le conseil est validé.`);
 }
