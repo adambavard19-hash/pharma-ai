@@ -11,10 +11,11 @@ import { parseSearchQuery, searchableText, wordsOf, type ParsedQuery, type Searc
  *    grâce aux codes de famille que le serveur a retrouvés pour ce mot (`medicineCodes`).
  */
 
-export type HubFilter = "ALL" | "MEDICINE" | "PRODUCT" | "REVIEW" | "ROBOT" | "EQUIVALENTS" | "REMOVED" | "FAMILIES" | "AVOID";
+export type HubFilter = "ALL" | "LINKED" | "MEDICINE" | "PRODUCT" | "REVIEW" | "ROBOT" | "EQUIVALENTS" | "REMOVED" | "FAMILIES" | "AVOID";
 
 export const HUB_FILTERS: { key: HubFilter; label: string }[] = [
   { key: "ALL", label: "Tous" },
+  { key: "LINKED", label: "Associations en place" },
   { key: "MEDICINE", label: "Déclenchés par un médicament" },
   { key: "PRODUCT", label: "Déclenchés par un produit" },
   { key: "REVIEW", label: "À relire" },
@@ -26,7 +27,7 @@ export const HUB_FILTERS: { key: HubFilter; label: string }[] = [
 ];
 
 /** Les filtres dans l'adresse (`?filtre=robot`) : les anciennes adresses y mènent, et un lien se partage. */
-export const FILTER_PARAMS: Record<HubFilter, string> = { ALL: "tous", MEDICINE: "medicament", PRODUCT: "produit", REVIEW: "a-relire", ROBOT: "robot", EQUIVALENTS: "equivalents", REMOVED: "retires", FAMILIES: "familles", AVOID: "a-ne-pas-associer" };
+export const FILTER_PARAMS: Record<HubFilter, string> = { ALL: "tous", LINKED: "associations-en-place", MEDICINE: "medicament", PRODUCT: "produit", REVIEW: "a-relire", ROBOT: "robot", EQUIVALENTS: "equivalents", REMOVED: "retires", FAMILIES: "familles", AVOID: "a-ne-pas-associer" };
 
 /** `?filtre=robot` → ROBOT. Un filtre inconnu (ou absent) montre « Tous ». */
 export function filterFromParam(value: string | string[] | undefined): HubFilter {
@@ -49,6 +50,8 @@ export type HubFacets = {
   atcPrefixes: string[];
   /** Tout ce qu'on peut chercher : textes, médicaments, familles, produits, étiquettes, exclusions, sources. */
   searchText: string;
+  /** Une association (un médicament, une famille ou un produit → un produit précis), pour l'onglet « Associations en place ». */
+  association?: boolean;
   /** L'univers où il se range (Peau, Probiotiques, Vétérinaire…) : voir core/admin/advice-universe.ts. */
   universe?: string;
 };
@@ -60,6 +63,8 @@ export function matchesFilter(entry: HubFacets, filter: HubFilter): boolean {
   switch (filter) {
     case "ALL":
       return true;
+    case "LINKED":
+      return entry.association === true;
     case "MEDICINE":
       return entry.trigger === "MEDICINE";
     case "PRODUCT":
@@ -75,7 +80,7 @@ export function matchesFilter(entry: HubFacets, filter: HubFilter): boolean {
 
 export function countByFilter(entries: HubFacets[]): Record<Exclude<HubFilter, "AVOID" | "FAMILIES" | "EQUIVALENTS">, number> {
   const count = (filter: HubFilter) => entries.filter((entry) => matchesFilter(entry, filter)).length;
-  return { ALL: count("ALL"), MEDICINE: count("MEDICINE"), PRODUCT: count("PRODUCT"), REVIEW: count("REVIEW"), ROBOT: count("ROBOT"), REMOVED: count("REMOVED") };
+  return { ALL: count("ALL"), LINKED: count("LINKED"), MEDICINE: count("MEDICINE"), PRODUCT: count("PRODUCT"), REVIEW: count("REVIEW"), ROBOT: count("ROBOT"), REMOVED: count("REMOVED") };
 }
 
 /** La saisie de la barre de recherche, découpée en mots (sans « de », « la », « boîte »…). */

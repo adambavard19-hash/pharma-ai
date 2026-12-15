@@ -9,7 +9,7 @@ const entry = (overrides: Partial<HubFacets> & { id: string }): HubFacets => ({ 
 const ENTRIES = [
   entry({ id: "rule:a", review: true, atcPrefixes: ["R06AE"], searchText: "Bouche ou gorge sèche sous antihistaminique · Pas avant 12 ans · Votre traitement peut assécher la gorge" }),
   entry({ id: "rule:b", atcPrefixes: ["N02BE"], searchText: "Thermomètre · Fièvre" }),
-  entry({ id: "association:c", trigger: "PRODUCT", review: true, searchText: "Crème solaire → Après-soleil" }),
+  entry({ id: "association:c", trigger: "PRODUCT", review: true, association: true, searchText: "Crème solaire → Après-soleil" }),
   entry({ id: "robot:d", review: true, robot: true, atcPrefixes: ["A02AD01"], searchText: "MAALOX → Tisane digestive" }),
   entry({ id: "rule:e", removed: true, searchText: "Collyre anti-allergique supprimé" }),
   entry({ id: "rule:f", robot: true, atcPrefixes: ["J01"], searchText: "Probiotiques sous antibiotique" }),
@@ -17,18 +17,20 @@ const ENTRIES = [
 
 describe("les filtres en mots simples", () => {
   it("dans cet ordre, sans nom technique", () => {
-    expect(HUB_FILTERS.map((filter) => filter.label)).toEqual(["Tous", "Déclenchés par un médicament", "Déclenchés par un produit", "À relire", "Proposés par le robot", "Équivalents", "Retirés", "Familles déclencheuses", "À ne pas associer"]);
+    expect(HUB_FILTERS.map((filter) => filter.label)).toEqual(["Tous", "Associations en place", "Déclenchés par un médicament", "Déclenchés par un produit", "À relire", "Proposés par le robot", "Équivalents", "Retirés", "Familles déclencheuses", "À ne pas associer"]);
   });
 
   it("regroupent règles, conseils déclenchés par un produit et suggestions du robot ; « Retirés » à part", () => {
-    expect(countByFilter(ENTRIES)).toEqual({ ALL: 5, MEDICINE: 4, PRODUCT: 1, REVIEW: 3, ROBOT: 2, REMOVED: 1 });
+    expect(countByFilter(ENTRIES)).toEqual({ ALL: 5, LINKED: 1, MEDICINE: 4, PRODUCT: 1, REVIEW: 3, ROBOT: 2, REMOVED: 1 });
     expect(ENTRIES.filter((item) => matchesFilter(item, "ROBOT")).map((item) => item.id)).toEqual(["robot:d", "rule:f"]);
     expect(ENTRIES.filter((item) => matchesFilter(item, "REMOVED")).map((item) => item.id)).toEqual(["rule:e"]);
     expect(matchesFilter(ENTRIES[4], "REVIEW")).toBe(false);
+    expect(ENTRIES.filter((item) => matchesFilter(item, "LINKED")).map((item) => item.id)).toEqual(["association:c"]);
   });
 
   it("se lisent dans l'adresse (les anciennes adresses mènent au bon filtre)", () => {
     expect(filterFromParam("robot")).toBe("ROBOT");
+    expect(filterFromParam("associations-en-place")).toBe("LINKED");
     expect(filterFromParam("a-ne-pas-associer")).toBe("AVOID");
     expect(filterFromParam(["produit"])).toBe("PRODUCT");
     expect(filterFromParam("n-importe-quoi")).toBe("ALL");

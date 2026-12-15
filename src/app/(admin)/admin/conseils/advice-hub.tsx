@@ -24,6 +24,7 @@ import type { FamilyView } from "@/server/services/trigger-families";
 import { MedicinePanel } from "./medicine-panel";
 import { VidalBar } from "./vidal-bar";
 import { EquivalentsPanel } from "./equivalents-panel";
+import { LinkedAssociations } from "./linked-associations";
 import type { EquivalentGroupView } from "@/server/services/advice-equivalents";
 
 export type HubItem = { facets: HubFacets } & ({ type: "rule"; rule: RuleCard } | { type: "association"; association: AssociationCard } | { type: "robot"; proposal: RobotProposalCard });
@@ -190,7 +191,9 @@ export function AdviceHub({
         />
       )}
 
-      {filter === "EQUIVALENTS" ? (
+      {filter === "LINKED" && shown.length > 0 ? (
+        <LinkedAssociations associations={shown.flatMap((item) => (item.type === "association" ? [item.association] : []))} />
+      ) : filter === "EQUIVALENTS" ? (
         <EquivalentsPanel groups={equivalents.groups} searchedTargets={equivalents.searchedTargets} query={query} />
       ) : filter === "FAMILIES" ? (
         <FamiliesPanel families={families} onAssociate={(familyId) => setAdding({ kind: "ASSOCIATION", familyId })} />

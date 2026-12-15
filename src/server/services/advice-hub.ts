@@ -77,6 +77,7 @@ export function associationFacets(association: CentralAssociationView, robotKeys
     review: association.status === "ACTIVE",
     robot: robotKeys.has(`association:${association.id}`),
     removed: association.status === "REMOVED",
+    association: true,
     atcPrefixes: [],
     universe: adviceUniverse({ proposes: association.adviceLabel, trigger: association.triggerLabel }),
     searchText: join([association.triggerLabel, association.adviceLabel, association.sentence, association.adviceEan, association.triggerKind === "MEDICINE" ? "médicament" : association.triggerKind === "FAMILY" ? "famille produit association" : association.triggerKind === "ATC" ? "code atc médicament" : "produit association", CENTRAL_STATUS_LABELS[association.status], association.createdBy, association.decidedBy]),
