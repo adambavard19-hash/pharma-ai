@@ -6,6 +6,7 @@ import { submitSiteLeadAction } from "@/server/actions/site-leads";
 import { ESTIMATE_ASSUMPTIONS, estimateAdditionalRevenue } from "@/core/pricing/revenue-estimate";
 import type { DemoDay } from "@/core/site/demo-slots";
 import { cn } from "@/lib/utils";
+import { BloodDemo } from "@/components/blood-test/blood-demo";
 import { Count, ExampleMark, Glass, Grad, Kick, Lead, Phone, Title, d, euros } from "../presentation/kit";
 import { LiveSale, OpenCards } from "../presentation/live-sale";
 import { VISIT_DRUG, VISIT_ITEMS } from "./sale";
@@ -427,7 +428,7 @@ export function VisitPatientSlide() {
 }
 
 /* 8 ------------------------------------------------------------------ */
-type AppFeature = "scan" | "analyse" | "pharmacie" | "offres";
+type AppFeature = "scan" | "pharmacie" | "offres";
 
 /**
  * L'appli PharmaBoost des patients (fondateur, 15 déc. 2026) : le scan d'une boîte, la prise de sang expliquée, la pharmacie
@@ -435,11 +436,10 @@ type AppFeature = "scan" | "analyse" | "pharmacie" | "offres";
  * de tous les patients, avec une notification). Le stock de la pharmacie n'est PAS encore lu par l'appli : « Bientôt ».
  */
 export function VisitAppSlide() {
-  const [tab, setTab] = useState<AppFeature>("offres");
+  const [tab, setTab] = useState<AppFeature>("scan");
   const features = [
-    { id: "offres", label: "Offres et alertes", line: "Une remise labo, un challenge : tous vos patients le voient", icon: <Star className="size-5" /> },
-    { id: "scan", label: "Scanner une boîte", line: "La fiche du médicament et ses conseils", icon: <PackageCheck className="size-5" /> },
-    { id: "analyse", label: "Sa prise de sang expliquée", line: "Chaque valeur, en mots simples", icon: <Sparkles className="size-5" /> },
+    { id: "scan", label: "Scanner une boîte", line: "Toute la fiche, les conseils, et s'ils sont dans sa pharmacie", icon: <PackageCheck className="size-5" /> },
+    { id: "offres", label: "Offres et alertes", line: "Une remise labo, votre offre : tous vos patients le voient", icon: <Star className="size-5" /> },
     { id: "pharmacie", label: "Sa pharmacie", line: "Il choisit la vôtre, et y revient", icon: <Store className="size-5" /> },
   ] as const;
   return (
@@ -453,7 +453,7 @@ export function VisitAppSlide() {
       </div>
       <div className="pz-in" style={d(250)}>
         <Phone width={360}>
-          <div key={tab} className="pz-fade relative min-h-[560px] px-5 pt-4 pb-6">
+          <div key={tab} className="pz-fade relative min-h-[600px] px-5 pt-4 pb-6">
             {tab === "offres" && (
               <>
                 <div className="pz-drop absolute inset-x-3 top-1 z-10 flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-3 shadow-xl" style={d(500)}>
@@ -479,40 +479,48 @@ export function VisitAppSlide() {
             )}
             {tab === "scan" && (
               <>
-                <p className="text-[21px] font-bold text-[#0F2B26]">Scanner une boîte</p>
-                <div className="relative mt-4 h-[220px] overflow-hidden rounded-3xl bg-[#0F2B26]">
-                  <span className="absolute inset-0 m-auto h-[110px] w-[170px] rounded-xl border-2 border-white/70 bg-white/10" />
-                  <span className="pz-scanline absolute inset-x-6 h-[3px] rounded-full bg-[#7FE0C4] shadow-[0_0_20px_#7FE0C4]" />
-                  <span className="absolute inset-6 rounded-2xl border-2 border-white/30" />
+                <div className="flex items-center gap-3">
+                  <div className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-2xl bg-[#0F2B26]">
+                    <span className="absolute inset-0 m-auto h-[30px] w-[42px] rounded-md border-2 border-white/70" />
+                    <span className="pz-scanline absolute inset-x-2 h-[2px] rounded-full bg-[#7FE0C4] shadow-[0_0_10px_#7FE0C4]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono text-[14px] font-bold text-[#0F2B26]">ISOTRÉTINOÏNE 20 mg</p>
+                    <p className="text-[12px] text-[#64748B]">Capsule · sur ordonnance</p>
+                  </div>
                 </div>
-                <div className="pz-drop mt-4 rounded-2xl bg-white p-4 shadow-sm" style={d(800)}>
-                  <p className="font-mono text-[14px] font-bold text-[#0F2B26]">ISOTRÉTINOÏNE 20 mg</p>
-                  <p className="mt-1 text-[13px] text-[#64748B]">À quoi il sert, comment le prendre, et les conseils qui l&apos;accompagnent.</p>
-                  <p className="mt-2 text-[13px] font-semibold text-brand-800">Demandez conseil à votre pharmacien</p>
+                <div className="pz-in mt-3 space-y-1.5 rounded-2xl bg-white p-3.5 shadow-sm" style={d(250)}>
+                  {[
+                    ["À quoi il sert", "L'acné sévère, qui résiste aux autres traitements."],
+                    ["Comment le prendre", "Pendant un repas, selon l'ordonnance."],
+                    ["À savoir", "Pas de grossesse pendant le traitement. Évitez le soleil. Peau, lèvres et yeux secs."],
+                  ].map(([label, text]) => (
+                    <p key={label} className="text-[12.5px] leading-[1.4] text-[#334155]">
+                      <span className="font-bold text-[#0E8A7B]">{label} · </span>
+                      {text}
+                    </p>
+                  ))}
                 </div>
-              </>
-            )}
-            {tab === "analyse" && (
-              <>
-                <p className="text-[21px] font-bold text-[#0F2B26]">Ma prise de sang</p>
-                <p className="mt-1 text-[13px] text-[#64748B]">Une photo des résultats : chaque valeur expliquée.</p>
+                <p className="mt-3.5 flex items-center justify-between text-[12px] font-semibold tracking-[0.06em] text-[#0E8A7B] uppercase">
+                  Les conseils avec ce médicament
+                </p>
                 {[
-                  { name: "Vitamine D", value: "18 ng/mL", note: "Un peu basse", tone: "#FFE9E2", color: "#B4400F", width: "32%" },
-                  { name: "Fer (ferritine)", value: "64 µg/L", note: "Normal", tone: "#E8F6F0", color: "#0E7A4E", width: "58%" },
-                  { name: "Glycémie", value: "0,92 g/L", note: "Normal", tone: "#E8F6F0", color: "#0E7A4E", width: "50%" },
-                ].map((row, i) => (
-                  <div key={row.name} className="pz-in mt-3 rounded-2xl bg-white px-4 py-3 shadow-sm" style={d(200 + i * 150)}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-semibold text-[#0F2B26]">{row.name}</span>
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: row.tone, color: row.color }}>{row.note}</span>
-                    </div>
-                    <div className="mt-2 h-1.5 rounded-full bg-[#EEF2F1]">
-                      <div className="pz-bar h-full rounded-full" style={{ width: row.width, background: row.color, ...d(400 + i * 150) }} />
-                    </div>
-                    <p className="mt-1 text-[12px] text-[#64748B]">{row.value}</p>
+                  { name: "Hydratant oculaire", why: "Yeux secs", stock: true },
+                  { name: "Baume lèvres réparateur", why: "Lèvres sèches", stock: true },
+                  { name: "Routine peau · 3 produits", why: "Nettoyer, hydrater, protéger", stock: true },
+                ].map((item, i) => (
+                  <div key={item.name} className="pz-in mt-2 flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm" style={d(450 + i * 140)}>
+                    <span className="min-w-0">
+                      <span className="block text-[13.5px] font-semibold text-[#0F2B26]">{item.name}</span>
+                      <span className="block text-[11.5px] text-[#64748B]">{item.why}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[#E8F6F0] px-2 py-1 text-[10.5px] font-bold text-[#0E7A4E]">● Dans votre pharmacie</span>
                   </div>
                 ))}
-                <p className="pz-in mt-3 rounded-xl bg-brand-50 px-3 py-2.5 text-[12.5px] font-semibold text-brand-900" style={d(800)}>À demander à votre pharmacien : un complément validé par notre pharmacienne.</p>
+                <p className="pz-in mt-2.5 text-center text-[11px] text-[#64748B]" style={d(900)}>
+                  <span className="mr-1 rounded-full bg-[#F1EBFF] px-2 py-0.5 font-bold text-[#5B21B6]">Bientôt</span>
+                  la disponibilité lue dans le stock de sa pharmacie
+                </p>
               </>
             )}
             {tab === "pharmacie" && (
@@ -544,6 +552,38 @@ export function VisitAppSlide() {
           </button>
         ))}
         <ExampleMark className="block pt-1 text-center" />
+      </div>
+    </div>
+  );
+}
+
+/* 9 ------------------------------------------------------------------ */
+/** La prise de sang, avec le visuel mis en place pour la conférence (carte du corps, jauges, profils) — sans marque. */
+export function VisitBloodSlide() {
+  return (
+    <div className={cn(PAD, "grid grid-cols-[1fr_620px] items-center gap-14")}>
+      <div>
+        <Kick>L&apos;appli · la prise de sang</Kick>
+        <Title className="text-[54px]">
+          Sa prise de sang, <Grad>enfin claire.</Grad>
+        </Title>
+        <Lead className="text-[22px]">Le patient photographie ses résultats dans l&apos;appli. Chaque analyse se place sur une carte du corps, expliquée simplement. Pour un manque léger : le complément à venir demander chez vous.</Lead>
+        <ul className="mt-8 space-y-3 text-[19px] text-text-primary">
+          {[
+            { icon: <Sparkles className="size-5" />, text: "Un point de couleur par analyse, sur son organe" },
+            { icon: <PackageCheck className="size-5" />, text: "Les compléments validés par notre pharmacienne" },
+            { icon: <ShieldCheck className="size-5" />, text: "Une valeur haute ou très basse : à montrer au médecin" },
+          ].map((item, i) => (
+            <li key={item.text} className="pz-left flex items-center gap-3" style={d(350 + i * 110)}>
+              <span className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700">{item.icon}</span>
+              {item.text}
+            </li>
+          ))}
+        </ul>
+        <p className="pz-in mt-6 text-[16px] font-semibold text-brand-800" style={d(700)}>Touchez un organe, ou changez de patient en haut.</p>
+      </div>
+      <div className="pz-right relative" style={d(250)}>
+        <BloodDemo compact className="w-full" />
       </div>
     </div>
   );
