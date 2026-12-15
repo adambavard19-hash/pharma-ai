@@ -432,8 +432,8 @@ type AppFeature = "scan" | "pharmacie" | "offres";
 
 /**
  * L'appli PharmaBoost des patients (fondateur, 15 déc. 2026) : le scan d'une boîte, la prise de sang expliquée, la pharmacie
- * de référence, et les offres et alertes (une remise ou un challenge d'un laboratoire, une offre de la pharmacie : visibles
- * de tous les patients, avec une notification). Le stock de la pharmacie n'est PAS encore lu par l'appli : « Bientôt ».
+ * de référence (ce qu'elle a en rayon), et les offres et alertes (une remise d'un laboratoire, une offre de la pharmacie :
+ * visibles de tous les patients, avec une notification).
  */
 export function VisitAppSlide() {
   const [tab, setTab] = useState<AppFeature>("scan");
@@ -517,10 +517,7 @@ export function VisitAppSlide() {
                     <span className="shrink-0 rounded-full bg-[#E8F6F0] px-2 py-1 text-[10.5px] font-bold text-[#0E7A4E]">● Dans votre pharmacie</span>
                   </div>
                 ))}
-                <p className="pz-in mt-2.5 text-center text-[11px] text-[#64748B]" style={d(900)}>
-                  <span className="mr-1 rounded-full bg-[#F1EBFF] px-2 py-0.5 font-bold text-[#5B21B6]">Bientôt</span>
-                  la disponibilité lue dans le stock de sa pharmacie
-                </p>
+                <p className="pz-in mt-2.5 text-center text-[11px] text-[#64748B]" style={d(900)}>Lu dans le stock de sa pharmacie de référence</p>
               </>
             )}
             {tab === "pharmacie" && (
@@ -532,7 +529,7 @@ export function VisitAppSlide() {
                   <p className="text-[13px] text-[#64748B]">Ses offres, ses nouveautés, ses rappels de cure</p>
                 </div>
                 <div className="pz-in mt-3 rounded-2xl border border-dashed border-brand-300 bg-white/70 p-4" style={d(400)}>
-                  <span className="inline-flex rounded-full bg-[#F1EBFF] px-2.5 py-1 text-[11px] font-bold text-[#5B21B6]">Bientôt</span>
+                  <span className="inline-flex rounded-full bg-[#E8F6F0] px-2.5 py-1 text-[11px] font-bold text-[#0E7A4E]">Nouveau</span>
                   <p className="mt-2 text-[14px] font-semibold text-[#0F2B26]">Le produit conseillé est-il en stock chez vous ?</p>
                   <p className="text-[12.5px] text-[#64748B]">Le patient le saura avant de venir.</p>
                 </div>
