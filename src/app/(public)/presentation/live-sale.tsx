@@ -16,14 +16,15 @@ import { SITE_ENTRY, entryItems } from "../decouvrir/_components/banner-steps";
  * la retire elle-même.
  */
 export const SALE_ITEMS: IslandAdvice[] = entryItems(SITE_ENTRY);
-const COUNT = SALE_ITEMS.filter((item) => !item.sheet?.routine).length + (SALE_ITEMS.some((item) => item.sheet?.routine) ? 1 : 0);
+/** Le nombre de conseils annoncé : chaque conseil, et la routine comptée pour un. */
+const countOf = (items: IslandAdvice[]) => items.filter((item) => !item.sheet?.routine).length + (items.some((item) => item.sheet?.routine) ? 1 : 0);
 
 type Phase = "idle" | "scan" | "analyse" | "found" | "cards";
 
-export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; onSold?: (count: number) => void }) {
+export function LiveSale({ autoStart = false, onSold, items = SALE_ITEMS, drug = "IMODIUM 2 mg gélules", listFirst = false }: { autoStart?: boolean; /** Les cartes arrivent en liste (pastilles visibles), sans fiche ouverte. */ listFirst?: boolean; onSold?: (count: number) => void; /** Une autre vente d'exemple (visite en pharmacie : isotrétinoïne, sans marque). */ items?: IslandAdvice[]; drug?: string }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [done, setDone] = useState(0);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!listFirst);
   const [outcomes, setOutcomes] = useState<(IslandOutcome | undefined)[]>([]);
   const timers = useRef<number[]>([]);
 
@@ -36,7 +37,7 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
   const run = () => {
     clear();
     setOutcomes([]);
-    setOpen(true);
+    setOpen(!listFirst);
     setDone(0);
     setPhase("scan");
     at(1100, () => setPhase("analyse"));
@@ -59,7 +60,7 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
 
   const sold = outcomes.filter((o) => o === "SOLD").length;
   // Au poste, un conseil passe « Vendu » quand sa boîte est bipée : ici, un bouton joue le bip.
-  const nextToSell = SALE_ITEMS.findIndex((item, i) => !item.sheet?.routine && outcomes[i] !== "SOLD");
+  const nextToSell = items.findIndex((item, i) => !item.sheet?.routine && outcomes[i] !== "SOLD");
   const beep = () => {
     if (nextToSell < 0) return;
     setOutcomes((prev) => {
@@ -77,7 +78,7 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
         {phase !== "cards" && (
           <div className="pz-pop" style={{ zoom: 1.6 }}>
             <IslandShell width={phase === "idle" ? WHITE_PILL_WIDTH : LIVING_PILL_WIDTH} tone="accent" className="crd-white" contentKey={phase} label="La petite bannière PharmaBoost">
-              <WhitePill phase={phase === "idle" ? "idle" : phase} done={done} drug="IMODIUM 2 mg gélules" total={COUNT} />
+              <WhitePill phase={phase === "idle" ? "idle" : phase} done={done} drug={drug} total={countOf(items)} />
             </IslandShell>
           </div>
         )}
@@ -86,7 +87,7 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
             <MixIsland
               cards
               reduce="a"
-              items={SALE_ITEMS}
+              items={items}
               outcomes={outcomes}
               open={open}
               onOpen={() => setOpen(true)}
@@ -112,7 +113,7 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
         )}
         {phase === "cards" && nextToSell >= 0 && (
           <button type="button" onClick={beep} className="pz-glow inline-flex h-12 items-center gap-2.5 rounded-full bg-brand-600 px-6 text-[17px] font-semibold text-white shadow-lg active:scale-95">
-            <ScanLine className="size-5" /> Biper {SALE_ITEMS[nextToSell].name.split(" ")[0]}
+            <ScanLine className="size-5" /> Biper {items[nextToSell].name.split(" ")[0]}
           </button>
         )}
         {phase !== "idle" && (
@@ -131,12 +132,12 @@ export function LiveSale({ autoStart = false, onSold }: { autoStart?: boolean; o
 }
 
 /** La bannière en cartes, d'emblée ouverte sur la fiche (startAt) ou sur la routine. */
-export function OpenCards({ startAt, panel }: { startAt?: number; panel?: "routine" }) {
+export function OpenCards({ startAt, panel, items = SALE_ITEMS }: { startAt?: number; panel?: "routine"; items?: IslandAdvice[] }) {
   const [open, setOpen] = useState(true);
   return (
     <div className="flex w-full justify-center" style={{ zoom: 1.45 }} data-int="">
       <style>{`${ISLAND_CSS}\n${SCAN_CSS}`}</style>
-      <MixIsland cards reduce="a" items={SALE_ITEMS} outcomes={[]} open={open} startAt={startAt} initialPanel={panel} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} onFinish={() => undefined} onAnswer={() => undefined} />
+      <MixIsland cards reduce="a" items={items} outcomes={[]} open={open} startAt={startAt} initialPanel={panel} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} onFinish={() => undefined} onAnswer={() => undefined} />
     </div>
   );
 }
