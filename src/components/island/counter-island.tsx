@@ -982,7 +982,20 @@ export function CounterIsland(rawProps: CounterIslandProps) {
         );
         break;
       case "emailSent":
-        body = <Row robot={robot(30)} title="E-mail envoyé" sub={state.email || "Le bilan est parti."} trailing={<span className="isl-pop flex size-7 items-center justify-center rounded-full" style={{ background: C.accent }}><Check className="size-4 text-[#04261A]" strokeWidth={3} aria-hidden="true" /></span>} />;
+        body = props.compactEnd ? (
+          <LightPanel>
+            <div className="flex items-center gap-2.5 px-3 py-2.5" data-ile-fin="compacte">
+              <Mail className="size-4 shrink-0 text-[#0E8A7B]" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] leading-[18px] font-bold text-[#0F2B26]">E-mail envoyé</p>
+                <p className="truncate text-[11.5px] leading-4 text-[#5B6B66]">{state.email || "Le bilan est parti."}</p>
+              </div>
+              <span className="isl-pop flex size-7 items-center justify-center rounded-full bg-[#0E8A7B]"><Check className="size-4 text-white" strokeWidth={3} aria-hidden="true" /></span>
+            </div>
+          </LightPanel>
+        ) : (
+          <Row robot={robot(30)} title="E-mail envoyé" sub={state.email || "Le bilan est parti."} trailing={<span className="isl-pop flex size-7 items-center justify-center rounded-full" style={{ background: C.accent }}><Check className="size-4 text-[#04261A]" strokeWidth={3} aria-hidden="true" /></span>} />
+        );
         break;
       case "done": {
         const sold = items.filter((_, i) => state.outcomes[i] === "SOLD");
@@ -1057,7 +1070,22 @@ export function CounterIsland(rawProps: CounterIslandProps) {
             <PartyPopper className="isl-pop size-6 shrink-0" style={{ color: C.challengeIcon }} aria-hidden="true" />
           </div>
         ) : (
-          <Row robot={robot(32)} title={T.doneTitle} sub="Merci, à la prochaine vente." />
+          props.compactEnd ? (
+            // Le même thème clair que le bilan par e-mail et « Qui a servi ? » (fondateur, 16 déc. 2026 : la fin en noir détonnait).
+            <LightPanel>
+              <div className="flex items-center gap-2.5 px-3 py-2.5" data-ile-fin="compacte">
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#E3F4EF]">
+                  <Check className="size-4 text-[#0E8A7B]" strokeWidth={3} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] leading-[18px] font-bold text-[#0F2B26]">{T.doneTitle}</p>
+                  <p className="text-[11.5px] leading-4 text-[#5B6B66]">Merci, à la prochaine vente.</p>
+                </div>
+              </div>
+            </LightPanel>
+          ) : (
+            <Row robot={robot(32)} title={T.doneTitle} sub="Merci, à la prochaine vente." />
+          )
         );
         break;
       }
@@ -1106,7 +1134,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       <IslandShell
         width={whiteLook && resting && !peek && !grumpy ? (hover ? 330 : props.score && props.score.goal > 0 ? WHITE_PILL_SCORE_WIDTH : WHITE_PILL_WIDTH) : whiteLook && scanCapsule ? LIVING_PILL_WIDTH : scanCapsule ? 340 : width}
         tone={tone}
-        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || (state.stage === "done" && state.outcomes.some((outcome) => outcome === "SOLD"))) ? "crd-light" : undefined}
+        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || state.stage === "emailSent" || state.stage === "done") ? "crd-light" : undefined}
         contentKey={whiteLook && resting && !peek && !grumpy ? "attente-blanche" : scanCapsule ? "scan-capsule" : grumpy ? "grumpy" : peek ? "peek" : collapsed ? `${state.stage}-replie` : sleeping ? "advice-capsule" : compact ? "advice-compact" : state.stage}
         label="Bannière PharmaBoost du comptoir"
         onPointerEnter={() => {
