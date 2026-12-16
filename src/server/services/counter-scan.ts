@@ -175,7 +175,10 @@ async function resolveScannedItem(pharmacyId: string, raw: string, demo = false)
   const facts = demo ? null : await findOpenFactsName(digits);
   const hint = facts ? `${facts.name}${facts.brand ? ` — ${facts.brand}` : ""}` : null;
   if (facts) {
-    const match = await matchStockProductByName(pharmacyId, `${facts.brand ?? ""} ${facts.name}`);
+    // Le NOM seul, jamais la marque (fondateur, 16 déc. 2026) : « Orthosamine — NHCO » donnait un mot de plus à « NHCO
+    // ORTHOSAMINE 3-18ANS » qu'à l'adulte « ORTHOSAMINE EQU NUTR GELUL42 », et le code restait appris : l'adulte bipé passait
+    // pour la version enfant. Sur le nom seul, les deux sont à égalité : on ne devine pas, le pharmacien rattache.
+    const match = await matchStockProductByName(pharmacyId, facts.name);
     if (match) {
       await prisma.productBarcode.upsert({ where: { pharmacyId_code: { pharmacyId, code: digits } }, create: { pharmacyId, productId: match.id, code: digits, source: "AUTO" }, update: {} });
       return { kind: "PRODUCT", name: match.name, productId: match.id, ean: digits };
@@ -214,10 +217,7 @@ export async function matchStockProductByName(pharmacyId: string, name: string):
   const [best, second] = scored;
   if (!best || best.hits === 0) return null;
   const unique = !second || second.hits < best.hits;
-  // Deux mots de plus que le suivant, jamais un seul (fondateur, 16 déc. 2026) : « Orthosamine — NHCO » rapprochait l'adulte
-  // « ORTHOSAMINE EQU NUTR GELUL42 » (1 mot) de « NHCO ORTHOSAMINE 3-18ANS » (2 mots, dont la seule marque), et le code restait
-  // appris : l'adulte bipé passait pour la version enfant. Un mot d'écart, c'est souvent la marque : on ne devine plus.
-  if (best.hits >= 2 && (second?.hits ?? 0) <= best.hits - 2) return best.product;
+  if (best.hits >= 2 && unique) return best.product;
   if (best.hits === 1 && unique && candidates.length === 1) return best.product;
   return null;
 }
