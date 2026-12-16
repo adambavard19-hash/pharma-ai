@@ -1114,7 +1114,22 @@ export function CounterIsland(rawProps: CounterIslandProps) {
         break;
       }
       case "quiet":
-        body = <Row robot={robot(30)} title={T.quiet} sub={T.quietSub} />;
+        body = props.compactEnd ? (
+          // Le même thème clair que les autres fenêtres de la bannière (fondateur, 16 déc. 2026 : « Rien à ajouter » en noir détonnait).
+          <LightPanel>
+            <div className="flex items-center gap-2.5 px-3 py-2.5" data-ile-rien="">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#E3F4EF]">
+                <GreenCross lit={4} size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] leading-[18px] font-bold text-[#0F2B26]">{T.quiet}</p>
+                <p className="text-[11.5px] leading-4 text-[#5B6B66]">{T.quietSub}</p>
+              </div>
+            </div>
+          </LightPanel>
+        ) : (
+          <Row robot={robot(30)} title={T.quiet} sub={T.quietSub} />
+        );
         break;
     }
   }
@@ -1134,7 +1149,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       <IslandShell
         width={whiteLook && resting && !peek && !grumpy ? (hover ? 330 : props.score && props.score.goal > 0 ? WHITE_PILL_SCORE_WIDTH : WHITE_PILL_WIDTH) : whiteLook && scanCapsule ? LIVING_PILL_WIDTH : scanCapsule ? 340 : width}
         tone={tone}
-        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || state.stage === "emailSent" || state.stage === "done") ? "crd-light" : undefined}
+        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || state.stage === "emailSent" || state.stage === "done" || state.stage === "quiet") ? "crd-light" : undefined}
         contentKey={whiteLook && resting && !peek && !grumpy ? "attente-blanche" : scanCapsule ? "scan-capsule" : grumpy ? "grumpy" : peek ? "peek" : collapsed ? `${state.stage}-replie` : sleeping ? "advice-capsule" : compact ? "advice-compact" : state.stage}
         label="Bannière PharmaBoost du comptoir"
         onPointerEnter={() => {
