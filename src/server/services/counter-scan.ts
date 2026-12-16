@@ -214,7 +214,10 @@ export async function matchStockProductByName(pharmacyId: string, name: string):
   const [best, second] = scored;
   if (!best || best.hits === 0) return null;
   const unique = !second || second.hits < best.hits;
-  if (best.hits >= 2 && unique) return best.product;
+  // Deux mots de plus que le suivant, jamais un seul (fondateur, 16 déc. 2026) : « Orthosamine — NHCO » rapprochait l'adulte
+  // « ORTHOSAMINE EQU NUTR GELUL42 » (1 mot) de « NHCO ORTHOSAMINE 3-18ANS » (2 mots, dont la seule marque), et le code restait
+  // appris : l'adulte bipé passait pour la version enfant. Un mot d'écart, c'est souvent la marque : on ne devine plus.
+  if (best.hits >= 2 && (second?.hits ?? 0) <= best.hits - 2) return best.product;
   if (best.hits === 1 && unique && candidates.length === 1) return best.product;
   return null;
 }
