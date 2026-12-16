@@ -292,38 +292,38 @@ function challengeOfBox(boxes: CounterIslandProps["boxes"], drug: string): { cha
 }
 
 /** Le challenge d'une boîte scannée (toute la gamme Olioseptil…) : doré, dès le scan, avec sa récompense. */
-function BoxChallenge({ title, reward, compact }: { title: string; reward?: string; compact?: boolean }) {
+function BoxChallenge({ title, reward, compact, light }: { title: string; reward?: string; compact?: boolean; light?: boolean }) {
   return (
-    <span data-ile-challenge="" className={cn("isl-pop flex items-start gap-1.5 rounded-lg font-semibold", compact ? "mt-1 px-2 py-1 text-[11px] leading-[14px]" : "mt-1.5 px-2.5 py-1.5 text-[12px] leading-4")} style={{ background: "rgba(242,165,22,0.14)", color: C.challengeIcon }}>
+    <span data-ile-challenge="" className={cn("isl-pop flex items-start gap-1.5 rounded-lg font-semibold", compact ? "mt-1 px-2 py-1 text-[11px] leading-[14px]" : "mt-1.5 px-2.5 py-1.5 text-[12px] leading-4")} style={light ? { background: "#FFF4DC", color: "#8A5A00" } : { background: "rgba(242,165,22,0.14)", color: C.challengeIcon }}>
       <span aria-hidden="true">★</span>
       <span className="min-w-0">
         <span className="block">{title}</span>
-        {reward && <span className="block font-medium text-white/80">{reward}</span>}
+        {reward && <span className={cn("block font-medium", light ? "text-[#5B6B66]" : "text-white/80")}>{reward}</span>}
       </span>
     </span>
   );
 }
 
-function BoxTray({ boxes, onRemove }: { boxes: { id: string; name: string }[]; onRemove: (id: string) => void }) {
+function BoxTray({ boxes, onRemove, light }: { boxes: { id: string; name: string }[]; onRemove: (id: string) => void; light?: boolean }) {
   const [asking, setAsking] = useState<string | null>(null);
   return (
     <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Boîtes de la vente" data-ile-boites="">
       {boxes.map((box) =>
         asking === box.id ? (
-          <li key={box.id} className="isl-pop inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 text-[11px] font-semibold text-white" style={{ background: "rgba(229,72,77,0.22)" }}>
+          <li key={box.id} className={cn("isl-pop inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 text-[11px] font-semibold", light ? "text-[#B42318]" : "text-white")} style={{ background: light ? "#FEE4E2" : "rgba(229,72,77,0.22)" }}>
             <span className="truncate">Retirer {box.name} ?</span>
             <button type="button" onClick={() => { setAsking(null); onRemove(box.id); }} className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold text-white" style={{ background: "#E5484D" }}>
               Oui
             </button>
-            <button type="button" onClick={() => setAsking(null)} className="shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold text-white/75 hover:text-white">
+            <button type="button" onClick={() => setAsking(null)} className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold", light ? "text-[#5B6B66] hover:text-[#0F2B26]" : "text-white/75 hover:text-white")}>
               Non
             </button>
           </li>
         ) : (
-          <li key={box.id} className="isl-line inline-flex max-w-full items-center gap-1 rounded-full bg-white/[0.08] py-0.5 pr-0.5 pl-2 text-[11px] font-medium text-white/85">
+          <li key={box.id} className={cn("isl-line inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2 text-[11px] font-medium", light ? "bg-[#F1F5F4] text-[#23413B]" : "bg-white/[0.08] text-white/85")}>
             <Pill className="size-3 shrink-0" style={{ color: C.accent }} aria-hidden="true" />
             <span className="max-w-[170px] truncate" title={box.name}>{box.name}</span>
-            <button type="button" onClick={() => setAsking(box.id)} aria-label={`Retirer ${box.name} de la vente`} title="Retirer de la vente (le patient l'a reposée)" className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/15 hover:text-white">
+            <button type="button" onClick={() => setAsking(box.id)} aria-label={`Retirer ${box.name} de la vente`} title="Retirer de la vente (le patient l'a reposée)" className={cn("inline-flex size-4 shrink-0 items-center justify-center rounded-full transition-colors", light ? "text-[#94A3A0] hover:bg-[#E3EBE8] hover:text-[#0F2B26]" : "text-white/55 hover:bg-white/15 hover:text-white")}>
               <X className="size-3" strokeWidth={2.5} aria-hidden="true" />
             </button>
           </li>
@@ -636,6 +636,32 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       case "advice":
         if (count === 0 && (props.boxes ?? []).some((box) => box.challenge)) {
           const challenged = (props.boxes ?? []).filter((box) => box.challenge);
+          if (props.compactEnd) {
+            // Le même thème clair que les autres fenêtres de la bannière (fondateur, 16 déc. 2026).
+            body = (
+              <LightPanel>
+                <div className="px-3 py-2.5" data-ile-challenge-seul="">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FFF4DC] text-[15px] text-[#C27A00]" aria-hidden="true">★</span>
+                    <p className="min-w-0 flex-1 text-[13.5px] leading-5 font-bold text-[#0F2B26]" aria-live="polite">
+                      {challenged.length > 1 ? `${challenged.length} produits en challenge` : "Produit en challenge"}
+                    </p>
+                  </div>
+                  {challenged.map((box) => (
+                    <div key={box.id} className="mt-1.5">
+                      <p className="truncate px-0.5 text-[11.5px] font-semibold text-[#5B6B66]">{box.name}</p>
+                      <BoxChallenge title={box.challenge as string} reward={box.reward} light />
+                    </div>
+                  ))}
+                  {props.boxes && props.boxes.length > 0 && props.onRemoveBox && <BoxTray boxes={props.boxes} onRemove={props.onRemoveBox} light />}
+                  <button type="button" onClick={props.onFinish} className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E8A7B] text-[12.5px] font-bold text-white">
+                    <Check className="size-3.5" strokeWidth={3} aria-hidden="true" /> {props.finishLabel ?? T.finish}
+                  </button>
+                </div>
+              </LightPanel>
+            );
+            break;
+          }
           body = (
             <div className="px-3 pt-2.5 pb-3" data-ile-challenge-seul="">
               <div className="flex items-center gap-2.5">
@@ -1091,6 +1117,35 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       }
       case "alert": {
         const parts = (props.alertItems?.length ? props.alertItems : alert?.text ? [alert.text] : []).map(splitAlert);
+        if (props.compactEnd) {
+          // Le même thème clair que les autres fenêtres de la bannière (fondateur, 16 déc. 2026).
+          body = (
+            <LightPanel>
+              <div className="px-3 py-2.5" data-ile-alerte="">
+                <div className="flex items-center gap-2">
+                  <TriangleAlert className="size-4 shrink-0 text-[#B54708]" aria-hidden="true" />
+                  <p className="flex-1 text-[13px] font-bold text-[#0F2B26]">{T.duringSale}</p>
+                  {parts.length > 1 && <span className="text-[11px] text-[#5B6B66]">{parts.length} points</span>}
+                </div>
+                <ul className="mt-2 max-h-[176px] space-y-1.5 overflow-y-auto">
+                  {parts.map((part, index) => (
+                    <li key={index} className="rounded-xl bg-[#FFF7E8] px-3 py-2">
+                      {part.title && <p className="text-[13px] leading-[18px] font-semibold text-[#0F2B26]">{part.title}</p>}
+                      {part.subtitle && <p className="text-[11.5px] leading-4 font-medium text-[#5B6B66]">{part.subtitle}</p>}
+                      <p className={cn("text-[12.5px] leading-[18px] text-[#23413B]", (part.title || part.subtitle) && "mt-1")}>{part.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex justify-end">
+                  <button type="button" onClick={props.onDismissAlert} className="h-8 rounded-full bg-[#0E8A7B] px-4 text-[12.5px] font-bold text-white">
+                    Compris
+                  </button>
+                </div>
+              </div>
+            </LightPanel>
+          );
+          break;
+        }
         body = (
           <div className="px-3 pt-2.5 pb-3">
             {/* Plus de « À lire avant de conseiller » (fondateur, 29 oct. 2026) : la mise en garde elle-même reste, sous « Pendant la vente ». */}
@@ -1149,7 +1204,7 @@ export function CounterIsland(rawProps: CounterIslandProps) {
       <IslandShell
         width={whiteLook && resting && !peek && !grumpy ? (hover ? 330 : props.score && props.score.goal > 0 ? WHITE_PILL_SCORE_WIDTH : WHITE_PILL_WIDTH) : whiteLook && scanCapsule ? LIVING_PILL_WIDTH : scanCapsule ? 340 : width}
         tone={tone}
-        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || state.stage === "emailSent" || state.stage === "done" || state.stage === "quiet") ? "crd-light" : undefined}
+        className={whiteLook && peek && !grumpy ? "crd-light" : whiteLook && ((resting && !peek && !grumpy) || scanCapsule) ? "crd-white" : scanCapsule ? "crd-glass crd-cap-in" : props.compactEnd && (state.stage === "email" || state.stage === "emailSent" || state.stage === "done" || state.stage === "quiet" || state.stage === "alert" || (state.stage === "advice" && count === 0 && (props.boxes ?? []).some((box) => box.challenge))) ? "crd-light" : undefined}
         contentKey={whiteLook && resting && !peek && !grumpy ? "attente-blanche" : scanCapsule ? "scan-capsule" : grumpy ? "grumpy" : peek ? "peek" : collapsed ? `${state.stage}-replie` : sleeping ? "advice-capsule" : compact ? "advice-compact" : state.stage}
         label="Bannière PharmaBoost du comptoir"
         onPointerEnter={() => {
