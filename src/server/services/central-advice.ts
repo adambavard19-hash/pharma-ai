@@ -347,7 +347,7 @@ export type AssociationDraft = {
   routes?: string[];
 };
 
-export async function addCentralAssociation(admin: Admin, draft: AssociationDraft): Promise<{ ok: true; id: string } | Failure> {
+export async function addCentralAssociation(admin: Admin, draft: AssociationDraft, options: { chosenByHand?: boolean } = {}): Promise<{ ok: true; id: string } | Failure> {
   const adviceModule = draft.module ?? null;
   if (adviceModule !== null) {
     const { loadModuleCatalogue } = await import("./advice-modules");
@@ -395,6 +395,9 @@ export async function addCentralAssociation(admin: Admin, draft: AssociationDraf
         routes: draft.trigger.kind === "PRODUCT" ? [] : cleanRoutes(draft.routes),
         createdByAdminId: admin.id,
         createdByName: admin.fullName,
+        // Choisie à la main par la pharmacienne (Donna, 17 déc. 2026 : « quand je fais Ajouter 288 magnésiums, ça suffit, mets
+        // en ligne ») : son « Ajouter » vaut validation. Ce que proposent le robot, la base de connaissances ou VIDAL seul reste à relire.
+        ...(options.chosenByHand ? { status: "VALIDATED" as const, decidedAt: new Date(), decidedByAdminId: admin.id, decidedByName: admin.fullName } : {}),
       },
       select: { id: true },
     });

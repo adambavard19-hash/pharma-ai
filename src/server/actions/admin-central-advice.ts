@@ -71,11 +71,11 @@ export async function addCentralAssociationAction(payload: z.input<typeof associ
   const session = await requirePlatformSession();
   const parsed = associationSchema.safeParse(payload);
   if (!parsed.success) return fail("Vérifiez le déclencheur et le produit conseillé.");
-  const result = await addCentralAssociation({ id: session.admin.id, fullName: session.admin.fullName }, { ...parsed.data, sentence: parsed.data.sentence ?? null, module: parsed.data.module ?? null });
+  const result = await addCentralAssociation({ id: session.admin.id, fullName: session.admin.fullName }, { ...parsed.data, sentence: parsed.data.sentence ?? null, module: parsed.data.module ?? null }, { chosenByHand: true });
   if (!result.ok) return fail(result.error);
   revalidatePath("/admin/conseils");
   revalidatePath("/admin/conseils/modules");
-  return ok(null, "Association en ligne dans toutes les pharmacies qui ont le produit conseillé en stock. Elle reste « à relire » jusqu'à votre validation.");
+  return ok(null, "Association validée : au comptoir dans toutes les pharmacies qui ont le produit conseillé en stock.");
 }
 
 export async function decideCentralAssociationAction(payload: { id: string; decision: z.input<typeof decisionSchema> }): Promise<ActionResult<null>> {

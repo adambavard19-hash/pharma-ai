@@ -195,6 +195,14 @@ describe("les associations communes", () => {
     });
   });
 
+  it("choisie à la main dans la console, l'association est validée d'office ; venue d'ailleurs, elle reste à relire (Donna, 17 déc. 2026)", async () => {
+    await addCentralAssociation(ADMIN, draft, { chosenByHand: true });
+    expect(mocks.prisma.centralAssociation.create.mock.calls[0][0].data).toMatchObject({ status: "VALIDATED", decidedByName: "Donna Benveniste", decidedAt: expect.any(Date) });
+    await addCentralAssociation(ADMIN, draft);
+    expect(mocks.prisma.centralAssociation.create.mock.calls[1][0].data.status).toBeUndefined();
+    expect(mocks.prisma.centralAssociation.create.mock.calls[1][0].data.decidedAt).toBeUndefined();
+  });
+
   it("un produit déclencheur est reconnu par son code-barres", async () => {
     await addCentralAssociation(ADMIN, { ...draft, trigger: { kind: "PRODUCT", ean: "3400111122223", name: "Spray nasal" } });
     expect(mocks.prisma.centralAssociation.create.mock.calls[0][0].data).toMatchObject({ triggerKind: "PRODUCT", triggerKey: "ean:3400111122223", triggerLabel: "Spray nasal" });

@@ -579,10 +579,10 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
       if (failed.length > 0) {
         // Ceux qui sont passés restent en ligne ; on ne garde dans la liste que ceux à corriger.
         setAdvices((list) => list.filter((advice) => failed.some((line) => line.startsWith(`${advice.name} :`))));
-        setError(`${created > 0 ? `${created} association(s) ajoutée(s), à valider. ` : ""}Non ajouté : ${failed.join(" · ")}`);
+        setError(`${created > 0 ? `${created} association(s) ajoutée(s) et au comptoir. ` : ""}Non ajouté : ${failed.join(" · ")}`);
         return;
       }
-      push({ tone: "success", title: created > 1 ? `${created} associations ajoutées. Elles passeront au comptoir dès que vous les aurez validées.` : "Association ajoutée. Elle passera au comptoir dès que vous l'aurez validée." });
+      push({ tone: "success", title: created > 1 ? `${created} associations ajoutées et validées : elles sont au comptoir.` : "Association ajoutée et validée : elle est au comptoir." });
       onDone();
     });
   };
