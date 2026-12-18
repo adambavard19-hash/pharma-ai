@@ -60,17 +60,37 @@ export async function sendWelcome(memberId: string, now = new Date()): Promise<b
   return row ? sendKind({ id: row.id, emailCipher: row.emailCipher, pharmacyName: pharmacyOf(row) }, "welcome") : false;
 }
 
+/**
+ * Les boîtes prévenues à chaque téléchargement et à chaque espace créé dans l'appli : celle de l'équipe et celle du fondateur
+ * (fondateur, 17 déc. 2026 : « à chaque fois, envoie-moi un mail »). Pas les autres administrateurs.
+ */
+export const APP_ALERT_INBOXES = [DEFAULT_CONTACT_EMAIL, "adambavard19@gmail.com"];
+
+async function alertFounder(subject: string, text: string): Promise<void> {
+  const html = `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</p>`;
+  for (const to of APP_ALERT_INBOXES) {
+    await getMessagingProvider()
+      .sendEmail({ to, fromName: "PharmaBoost", subject, text, html })
+      .catch((error) => console.error("[appli patients] alerte", subject, error));
+  }
+}
+
+const parisTime = (now: Date) => now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
 /** Prévient PharmaBoost qu'une personne vient de créer son espace (adresse masquée, rien d'autre). */
 export async function alertNewMember(emailMasked: string, now = new Date()): Promise<void> {
   if (!PATIENT_APP_LIVE) return;
   const total = await prisma.appMember.count();
-  const when = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-  const text = `Nouvel inscrit dans l'appli PharmaBoost : ${emailMasked} (${when}).\nInscrits au total : ${total}.\n\nLe suivi : ${publicUrl("/admin/appli-patients")}`;
-  try {
-    await getMessagingProvider().sendEmail({ to: DEFAULT_CONTACT_EMAIL, fromName: "PharmaBoost", subject: `Nouvel inscrit dans l'appli (${total} au total)`, text, html: `<p>${text.replace(/\n/g, "<br>")}</p>` });
-  } catch (error) {
-    console.error("[appli patients] alerte nouvel inscrit", error);
-  }
+  const text = `Nouvel espace créé dans l'appli PharmaBoost : ${emailMasked} (${parisTime(now)}).\nEspaces au total : ${total}.\n\nLe suivi : ${publicUrl("/admin/appli")}`;
+  await alertFounder(`Nouvel espace créé dans l'appli (${total} au total)`, text);
+}
+
+/** Prévient PharmaBoost qu'un téléphone nouveau vient d'ouvrir l'appli pour la première fois (aucune donnée personnelle). */
+export async function alertNewDownload(now = new Date()): Promise<void> {
+  if (!PATIENT_APP_LIVE) return;
+  const total = await prisma.appInstall.count();
+  const text = `L'appli PharmaBoost vient d'être téléchargée et ouverte sur un nouveau téléphone (${parisTime(now)}).\nTéléchargements au total : ${total}.\n\nLe suivi : ${publicUrl("/admin/appli")}`;
+  await alertFounder(`Nouveau téléchargement de l'appli (${total} au total)`, text);
 }
 
 /**

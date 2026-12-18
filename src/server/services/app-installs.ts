@@ -14,9 +14,13 @@ export function isPatientApp(userAgent: string | null): boolean {
 }
 
 /** Une ouverture de l'appli : un téléphone nouveau compte un téléchargement, un téléphone connu une ouverture de plus. */
-export async function recordAppOpen(deviceId: string, now = new Date()): Promise<void> {
+export async function recordAppOpen(deviceId: string, now = new Date()): Promise<{ isNew: boolean }> {
   const deviceHash = createHash("sha256").update(`pharmaboost-appli:${deviceId}`).digest("hex");
-  await prisma.appInstall.upsert({ where: { deviceHash }, create: { deviceHash, firstSeenAt: now, lastSeenAt: now }, update: { opens: { increment: 1 }, lastSeenAt: now } });
+  // Créé une seule fois : deux ouvertures simultanées du même téléphone ne comptent (et ne préviennent) qu'une fois.
+  const created = await prisma.appInstall.createMany({ data: [{ deviceHash, firstSeenAt: now, lastSeenAt: now }], skipDuplicates: true });
+  if (created.count === 1) return { isNew: true };
+  await prisma.appInstall.update({ where: { deviceHash }, data: { opens: { increment: 1 }, lastSeenAt: now } });
+  return { isNew: false };
 }
 
 export type AppStats = { downloads: number; downloadsToday: number; activeWeek: number; spaces: number; spacesToday: number };
