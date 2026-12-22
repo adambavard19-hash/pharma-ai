@@ -78,6 +78,34 @@ export async function addCentralAssociationAction(payload: z.input<typeof associ
   return ok(null, "Association validée : au comptoir dans toutes les pharmacies qui ont le produit conseillé en stock.");
 }
 
+/**
+ * Plusieurs associations d'un coup (Donna, 22 déc. 2026 : « pourquoi c'est devenu si long ? ») : « Ajouter (150) » envoyait
+ * 150 demandes, et l'écran des conseils était recalculé après chacune. Un paquet = une demande, un seul recalcul. Chaque
+ * association passe par les mêmes contrôles qu'une seule ; celles refusées sont rendues avec leur raison.
+ */
+export async function addCentralAssociationsAction(payload: z.input<typeof associationSchema>[]): Promise<ActionResult<{ created: number; failed: { ean: string; error: string }[] }>> {
+  const session = await requirePlatformSession();
+  if (!Array.isArray(payload) || payload.length === 0 || payload.length > 100) return fail("Envoyez entre 1 et 100 associations à la fois.");
+  const admin = { id: session.admin.id, fullName: session.admin.fullName };
+  let created = 0;
+  const failed: { ean: string; error: string }[] = [];
+  for (const item of payload) {
+    const parsed = associationSchema.safeParse(item);
+    if (!parsed.success) {
+      failed.push({ ean: String((item as { advice?: { ean?: unknown } })?.advice?.ean ?? ""), error: "Vérifiez le déclencheur et le produit conseillé." });
+      continue;
+    }
+    const result = await addCentralAssociation(admin, { ...parsed.data, sentence: parsed.data.sentence ?? null, module: parsed.data.module ?? null }, { chosenByHand: true });
+    if (result.ok) created += 1;
+    else failed.push({ ean: parsed.data.advice.ean, error: result.error });
+  }
+  if (created > 0) {
+    revalidatePath("/admin/conseils");
+    revalidatePath("/admin/conseils/modules");
+  }
+  return ok({ created, failed });
+}
+
 export async function decideCentralAssociationAction(payload: { id: string; decision: z.input<typeof decisionSchema> }): Promise<ActionResult<null>> {
   const session = await requirePlatformSession();
   const parsed = z.object({ id: z.string().min(1).max(64), decision: decisionSchema }).safeParse(payload);

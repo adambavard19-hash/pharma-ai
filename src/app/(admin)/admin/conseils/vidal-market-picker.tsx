@@ -5,6 +5,7 @@ import { BookOpen, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { isForAnimals, marketAudienceOf, marketFormOf, refineMatches, type MarketAudience, type MarketForm } from "@/core/vidal/market-filters";
 
 type MarketHit = { ean: string; name: string; brand: string | null; itemType: string | null; inStock: boolean; known: boolean };
 
@@ -27,6 +28,11 @@ export function VidalMarketPicker({ onAdd, exclude, label, withoutPrescription =
   const [type, setType] = useState("");
   const [narrow, setNarrow] = useState("");
   const [stockOnly, setStockOnly] = useState(false);
+  const [form, setForm] = useState<MarketForm | "">("");
+  const [audience, setAudience] = useState<MarketAudience | "">("");
+  // Les produits pour animaux sont écartés d'office (Donna, 22 déc. 2026 : Equisport, pour chevaux, proposé avec un
+  // antidiarrhéique) : on ne les voit que pour une association vétérinaire, en le demandant.
+  const [animals, setAnimals] = useState(false);
   const excluded = useMemo(() => new Set(exclude), [exclude]);
 
   useEffect(() => {
@@ -44,6 +50,8 @@ export function VidalMarketPicker({ onAdd, exclude, label, withoutPrescription =
           setLab("");
           setType("");
           setNarrow("");
+          setForm("");
+          setAudience("");
         })
         .catch(() => undefined)
         .finally(() => setLoading(false));
@@ -57,8 +65,17 @@ export function VidalMarketPicker({ onAdd, exclude, label, withoutPrescription =
   const available = useMemo(() => (query.trim().length >= 3 && results ? results.filter((item) => !excluded.has(item.ean)) : []), [results, excluded, query]);
   const labs = useMemo(() => [...new Set(available.map((item) => item.brand).filter((brand): brand is string => Boolean(brand)))].sort((a, b) => a.localeCompare(b, "fr")), [available]);
   const types = useMemo(() => [...new Set(available.map((item) => item.itemType).filter((value): value is string => Boolean(value)))], [available]);
-  const words = narrow.toLowerCase().split(/\s+/).filter(Boolean);
-  const filtered = available.filter((item) => (!lab || item.brand === lab) && (!type || item.itemType === type) && (!stockOnly || item.inStock) && words.every((word) => `${item.name} ${item.brand ?? ""}`.toLowerCase().includes(word)));
+  const animalCount = useMemo(() => available.filter(isForAnimals).length, [available]);
+  const filtered = available.filter(
+    (item) =>
+      (animals || !isForAnimals(item)) &&
+      (!lab || item.brand === lab) &&
+      (!type || item.itemType === type) &&
+      (!stockOnly || item.inStock) &&
+      (!form || marketFormOf(item.name) === form) &&
+      (!audience || marketAudienceOf(item.name) === audience) &&
+      refineMatches(`${item.name} ${item.brand ?? ""}`, narrow),
+  );
   const chosen = available.filter((item) => checked.has(item.ean));
   const allFilteredChecked = filtered.length > 0 && filtered.every((item) => checked.has(item.ean));
   const toggle = (ean: string) => setChecked((set) => { const next = new Set(set); if (next.has(ean)) next.delete(ean); else next.add(ean); return next; });
@@ -79,7 +96,7 @@ export function VidalMarketPicker({ onAdd, exclude, label, withoutPrescription =
       {available.length > 0 && (
         <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-card p-2.5">
           <p className="text-[12.5px] text-text-secondary">
-            <strong className="text-text-primary">{available.length} produit{available.length > 1 ? "s" : ""}</strong> sur le marché · {available.filter((item) => item.inStock).length} en stock dans au moins une pharmacie
+            <strong className="text-text-primary">{filtered.length} produit{filtered.length > 1 ? "s" : ""}</strong>{filtered.length !== available.length ? ` sur ${available.length}` : " sur le marché"} · {filtered.filter((item) => item.inStock).length} en stock dans au moins une pharmacie
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Select aria-label="Laboratoire" value={lab} onChange={(event) => setLab(event.target.value)}>
@@ -102,10 +119,26 @@ export function VidalMarketPicker({ onAdd, exclude, label, withoutPrescription =
             ) : (
               <span />
             )}
-            <Input value={narrow} onChange={(event) => setNarrow(event.target.value)} placeholder="Affiner : bisglycinate, B6, enfant…" aria-label="Affiner la liste" />
+            <Select aria-label="Forme" value={form} onChange={(event) => setForm(event.target.value as MarketForm | "")}>
+              <option value="">Toutes les formes</option>
+              <option value="ORAL">À avaler (comprimé, gélule, effervescent, gomme, buvable…)</option>
+              <option value="EXTERNAL">Sur la peau, les cheveux (sérum, crème…)</option>
+              <option value="UNKNOWN">Forme non écrite</option>
+            </Select>
+            <Select aria-label="Pour qui" value={audience} onChange={(event) => setAudience(event.target.value as MarketAudience | "")}>
+              <option value="">Adultes et enfants</option>
+              <option value="ADULT">Adultes seulement</option>
+              <option value="CHILD">Enfants seulement</option>
+            </Select>
+            <Input value={narrow} onChange={(event) => setNarrow(event.target.value)} placeholder="Affiner : 500 mg, 1000 mg · bisglycinate · -sérum" aria-label="Affiner la liste" title="Mots à trouver ; virgule = « ou » (500 mg, 1000 mg) ; tiret devant un mot pour l'écarter (-sérum)" />
             <label className="flex items-center gap-2 text-[12.5px] text-text-secondary">
               <input type="checkbox" checked={stockOnly} onChange={(event) => setStockOnly(event.target.checked)} className="size-4 accent-brand-600" /> En stock dans une pharmacie seulement
             </label>
+            {animalCount > 0 && (
+              <label className="flex items-center gap-2 text-[12.5px] text-text-secondary">
+                <input type="checkbox" checked={animals} onChange={(event) => setAnimals(event.target.checked)} className="size-4 accent-brand-600" /> Montrer aussi les {animalCount} produit{animalCount > 1 ? "s" : ""} pour animaux
+              </label>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button

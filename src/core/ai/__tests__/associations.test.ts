@@ -365,3 +365,44 @@ describe("si le patient ne veut pas du produit conseillé : une autre possibilit
     expect(run({ catalog: [imedia, topic, enfant, baby, rupture] }).recommendations[0].alternatives).toEqual([]);
   });
 });
+
+describe("trois produits pour un conseil de la console ajouté par lot (Donna, 22 déc. 2026)", () => {
+  const mag = (id: string, stockQuantity: number, over: Partial<CatalogProduct> = {}) => product({ id, name: `Magnésium ${id}`, category: "AUTRE", stockQuantity, ...over });
+  const drug = "drug:UVEDOSE";
+  const lines: AssociationInput["lines"] = [{ lineIndex: 0, keys: [drug], productId: null }];
+  const lineNames = [{ lineIndex: 0, drugName: "UVEDOSE" }];
+  const sentence = "Avec la vitamine D, le magnésium.";
+
+  it("une seule carte : le mieux en stock, puis le produit du challenge, puis celui qui rapporte le plus ; jamais un produit en rupture", () => {
+    const catalog = [
+      mag("gros-stock", 40),
+      mag("challenge", 3, { activeChallenge: "Challenge hiver" }),
+      mag("marge", 5, { salePriceCents: 2000, purchasePriceCents: 500 }),
+      mag("petit", 2),
+      mag("rupture", 0),
+    ];
+    const rules = catalog.map((item, index) => rule(`central:m${index}`, drug, item.id, { sentence }));
+    const { recommendations } = build({ rules, catalog, lines, lineNames });
+    expect(recommendations).toHaveLength(1);
+    expect(recommendations[0].productId).toBe("gros-stock");
+    expect((recommendations[0].alternatives ?? []).map((item) => item.productId)).toEqual(["challenge", "marge"]);
+  });
+
+  it("sans challenge, la place va au suivant le mieux en stock ; les associations d'une officine restent chacune son conseil", () => {
+    const catalog = [mag("a", 30), mag("b", 20), mag("c", 10)];
+    const central = build({ rules: catalog.map((item, index) => rule(`central:m${index}`, drug, item.id, { sentence })), catalog, lines, lineNames });
+    expect(central.recommendations).toHaveLength(1);
+    expect([central.recommendations[0].productId, ...(central.recommendations[0].alternatives ?? []).map((item) => item.productId)].sort()).toEqual(["a", "b", "c"]);
+    const own = build({ rules: catalog.map((item, index) => rule(`o${index}`, drug, item.id, { sentence })), catalog, lines, lineNames });
+    expect(own.recommendations.length).toBeGreaterThan(1);
+  });
+});
+
+describe("jamais un produit pour animaux avec un médicament humain (Donna, 22 déc. 2026)", () => {
+  it("une association vers un produit pour chevaux ou chiens n'est pas proposée", () => {
+    const cheval = product({ id: "cheval", name: "Electrolytes pour chevaux S buv", category: "AUTRE", stockQuantity: 9 });
+    const { recommendations, skipped } = build({ rules: [rule("central:v1", "spray", "cheval")], catalog: [spray, cheval] });
+    expect(recommendations).toHaveLength(0);
+    expect(skipped[0].reason).toBe("SAFETY");
+  });
+});

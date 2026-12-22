@@ -1,5 +1,6 @@
 import { normalizeSearchText } from "@/core/reference/search";
 import { unitMarginHt } from "@/core/catalog/margin";
+import { isForAnimals } from "../../vidal/market-filters";
 import type { AdviceOpportunityResult, CatalogProduct, PatientContext, ScoredAlternative, ScoredRecommendation } from "../types";
 import { suggestionVigilances } from "./population-vigilance";
 import { routesAllow } from "@/core/associations/routes";
@@ -178,6 +179,8 @@ type Group = {
   advice: CatalogProduct;
   rules: ProductAssociationRule[];
   triggers: { lineIndex: number; name: string; productId: string }[];
+  /** Les deux autres produits retenus pour ce conseil parmi ceux de ses associations (voir `pickAssociationTrio`). */
+  picks?: CatalogProduct[];
 };
 
 const listNames = (names: string[]): string => {
@@ -185,6 +188,27 @@ const listNames = (names: string[]): string => {
   const quoted = unique.map((name) => `« ${name} »`);
   return quoted.length <= 1 ? (quoted[0] ?? "") : `${quoted.slice(0, -1).join(", ")} et ${quoted[quoted.length - 1]}`;
 };
+
+/**
+ * Les trois produits d'un conseil d'association (Donna, 22 déc. 2026 : « tu dois me proposer 3 magnésiums différents en stock,
+ * en priorité là où le stock est le plus important, là où il existe un challenge laboratoire et là où la marge est la plus
+ * intéressante ») : le mieux en stock, puis celui d'un challenge en cours, puis celui qui rapporte le plus. Une place restée
+ * libre (pas de challenge) va au suivant le mieux en stock. Tous sont en stock : `eligible` est déjà filtré.
+ */
+export function pickAssociationTrio(eligible: CatalogProduct[], preferredId?: string): CatalogProduct[] {
+  const marginOf = (product: CatalogProduct) => unitMarginHt(product)?.marginCents ?? -1;
+  const preferred = (a: CatalogProduct, b: CatalogProduct) => (a.id === preferredId ? -1 : b.id === preferredId ? 1 : 0);
+  const byStock = [...eligible].sort((a, b) => b.stockQuantity - a.stockQuantity || marginOf(b) - marginOf(a) || preferred(a, b) || a.name.localeCompare(b.name, "fr"));
+  const picks: CatalogProduct[] = [];
+  const add = (product: CatalogProduct | undefined) => {
+    if (product && picks.length < 3 && !picks.includes(product)) picks.push(product);
+  };
+  add(byStock[0]);
+  add(byStock.find((product) => product.activeChallenge && !picks.includes(product)));
+  add([...eligible].filter((product) => !picks.includes(product)).sort((a, b) => marginOf(b) - marginOf(a) || b.stockQuantity - a.stockQuantity || preferred(a, b) || a.name.localeCompare(b.name, "fr"))[0]);
+  for (const product of byStock) add(product);
+  return picks;
+}
 
 export function buildAssociationAdvice(args: {
   association: AssociationInput;
@@ -216,12 +240,26 @@ export function buildAssociationAdvice(args: {
   const groups = new Map<string, Group>();
   const rules = [...args.association.rules].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 
+  // Les associations d'un même déclencheur avec la même phrase forment UN conseil (Donna, 22 déc. 2026 : « vitamine D → 246
+  // magnésiums » = une carte, trois magnésiums en stock au choix) : leurs produits sont mis en commun.
+  const bundles = new Map<string, ProductAssociationRule[]>();
   for (const rule of rules) {
+    // Seulement celles de la console PharmaBoost, ajoutées par lot ; celles d'une officine restent chacune son conseil.
+    const key = rule.id.startsWith("central:") ? `${rule.triggerKey}\u0000${fold(rule.sentence ?? "")}` : rule.id;
+    bundles.set(key, [...(bundles.get(key) ?? []), rule]);
+  }
+
+  for (const bundle of bundles.values()) {
     // Une association limitée à certaines formes (« à avaler » pour un IPP sous anti-inflammatoire) ne part que des boîtes
     // de cette forme : un gel ou un patch ne la déclenchent pas (fondateur, 10 nov. 2026).
-    const triggers = triggersByKey.get(rule.triggerKey)?.filter((trigger) => routesAllow(rule.routes, trigger.routes));
+    const live = bundle.flatMap((rule) => {
+      const found = triggersByKey.get(rule.triggerKey)?.filter((trigger) => routesAllow(rule.routes, trigger.routes)) ?? [];
+      return found.length > 0 ? [{ rule, found }] : [];
+    });
     // Le déclencheur n'est pas dans la vente : l'association ne s'applique pas, et il n'y a rien à dire.
-    if (!triggers || triggers.length === 0) continue;
+    if (live.length === 0) continue;
+    const rule = live[0].rule;
+    const triggers = live[0].found;
     const main = catalogById.get(rule.adviceProductId);
     // Pourquoi un produit ne peut pas être proposé ici (null : il peut l'être).
     const refusal = (product: CatalogProduct | undefined): AssociationSkipReason | null => {
@@ -230,6 +268,8 @@ export function buildAssociationAdvice(args: {
       if (product.prescriptionConditions.length > 0) return "PRESCRIPTION_ONLY";
       if (inSale.has(product.id) || (product.origin === "NATIONAL_DRUG" && drugsInSale.has(drugKey(product.name)))) return "ALREADY_IN_SALE";
       if (args.blockedProductIds.has(product.id)) return "SAFETY";
+      // Un produit pour animaux ne suit jamais un médicament ou un produit humain (Donna, 22 déc. 2026 : Equisport, pour chevaux).
+      if (isForAnimals({ name: product.name }) && !triggers.some((trigger) => isForAnimals({ name: trigger.name }))) return "SAFETY";
       if (product.stockQuantity <= 0) return "OUT_OF_STOCK";
       if (args.alreadyProposedProductIds.has(product.id)) return "ALREADY_PROPOSED";
       return null;
@@ -237,11 +277,11 @@ export function buildAssociationAdvice(args: {
     // Le produit du conseil et ses équivalents validés : celui qui peut être proposé et rapporte le plus (fondateur, 1er déc.
     // 2026 : « en fonction du stock et de la marge du pharmacien »), puis le mieux en stock, puis le produit du conseil.
     // Un produit déjà dans la vente arrête tout : le patient a déjà ce qu'il faut.
-    const options = [main, ...(rule.alternativeProductIds ?? []).map((id) => catalogById.get(id))];
+    const options = [...new Set(live.flatMap(({ rule: one }) => [one.adviceProductId, ...(one.alternativeProductIds ?? [])]))].map((id) => catalogById.get(id));
     const eligible = options.filter((product): product is CatalogProduct => refusal(product) === null);
     const alreadyHas = options.some((product) => product && refusal(product) === "ALREADY_IN_SALE");
-    const marginOf = (product: CatalogProduct) => unitMarginHt(product)?.marginCents ?? -1;
-    const advice = alreadyHas ? undefined : [...eligible].sort((a, b) => marginOf(b) - marginOf(a) || b.stockQuantity - a.stockQuantity || (a.id === rule.adviceProductId ? -1 : b.id === rule.adviceProductId ? 1 : 0))[0];
+    const trio = alreadyHas ? [] : pickAssociationTrio(eligible, rule.adviceProductId);
+    const advice = trio[0];
     const note = (reason: AssociationSkipReason) => {
       skipped.push({ ruleId: rule.id, reason });
       notes.push(`Association ${listNames(triggers.map((t) => t.name))} → ${listNames([main?.name ?? "produit inconnu"])} non proposée : ${ASSOCIATION_SKIP_LABELS[reason]}.`);
@@ -250,10 +290,10 @@ export function buildAssociationAdvice(args: {
 
     const group = groups.get(advice.id);
     if (group) {
-      group.rules.push(rule);
+      group.rules.push(...live.map(({ rule: one }) => one));
       for (const trigger of triggers) if (!group.triggers.some((known) => known.lineIndex === trigger.lineIndex)) group.triggers.push(trigger);
     } else {
-      groups.set(advice.id, { advice, rules: [rule], triggers: [...triggers] });
+      groups.set(advice.id, { advice, rules: live.map(({ rule: one }) => one), triggers: [...triggers], picks: trio.slice(1) });
     }
   }
 
@@ -291,7 +331,9 @@ export function buildAssociationAdvice(args: {
     // La phrase du pharmacien qui prime : la première association (dans l'ordre choisi) qui en porte une.
     const sentence = groupRules.map((rule) => rule.sentence?.trim()).find((text): text is string => Boolean(text)) ?? null;
     const key = `association:${groupRules[0].id}`;
-    const reserve = associationAlternatives({ advice, catalog: args.catalog, excluded: taken, blockedProductIds: args.blockedProductIds });
+    // Les deux autres produits choisis par la pharmacienne pour ce conseil ; à défaut, les produits du même usage du stock.
+    const picked = (group.picks ?? []).filter((other) => !taken.has(other.id));
+    const reserve = picked.length > 0 ? picked : associationAlternatives({ advice, catalog: args.catalog, excluded: taken, blockedProductIds: args.blockedProductIds });
     for (const other of reserve) taken.add(other.id);
     // Une association commune à toutes les officines (écrite dans la console de PharmaBoost) le dit ; celle de l'officine passe avant.
     const common = groupRules[0].id.startsWith("central:");
@@ -350,7 +392,7 @@ export function buildAssociationAdvice(args: {
           productId: other.id,
           totalScore: Math.max(0.4, 0.6 - index * 0.02),
           breakdown: { relevance: 0.9, safety: 1, availability: 1, patientFit: 1, pharmacistPreference: 0.5, validationHistory: 0, commercial: 0 },
-          justification: `Si le patient ne veut pas de « ${advice.name} » : « ${other.name} », en stock, sert au même usage (même catégorie, mêmes indications d'usage, même voie).`,
+          justification: picked.length > 0 ? `Autre produit choisi par ${common ? "PharmaBoost" : "votre officine"} pour ce conseil, en stock.` : `Si le patient ne veut pas de « ${advice.name} » : « ${other.name} », en stock, sert au même usage (même catégorie, mêmes indications d'usage, même voie).`,
           shortReason: `Autre choix que « ${advice.name} »`,
           patientReason: "",
           counterScript: `Si vous préférez, je peux aussi vous proposer « ${other.name} ».`,

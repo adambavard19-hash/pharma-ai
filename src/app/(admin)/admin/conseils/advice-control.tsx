@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, Loader2, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
-import { addCentralAssociationAction, addCentralRuleAction, decideCentralAssociationAction, decideCentralRuleAction } from "@/server/actions/admin-central-advice";
+import { addCentralAssociationsAction, addCentralRuleAction, decideCentralAssociationAction, decideCentralRuleAction } from "@/server/actions/admin-central-advice";
 import type { CentralAssociationView, CentralRuleView } from "@/server/services/central-advice";
 import { CENTRAL_STATUS_LABELS, CUSTOM_KINDS, CUSTOM_KIND_LABELS, CUSTOM_LIMITS, type CentralStatus } from "@/core/ai/central-advice-constants";
 import { Button } from "@/components/ui/button";
@@ -569,11 +569,21 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
     startTransition(async () => {
       const failed: string[] = [];
       let created = 0;
-      for (const trigger of triggers) {
-        for (const advice of advices) {
-          const result = await addCentralAssociationAction({ trigger, advice: { ean: advice.ean, name: advice.name }, sentence: sentence.trim() || null, module, routes: mode === "PRODUCT" ? [] : routes });
-          if (result.ok) created += 1;
-          else failed.push(`${advice.name} : ${result.error}`);
+      let existing = 0;
+      const items = triggers.flatMap((trigger) => advices.map((advice) => ({ trigger, advice: { ean: advice.ean, name: advice.name }, sentence: sentence.trim() || null, module, routes: mode === "PRODUCT" ? [] : routes })));
+      const nameOf = new Map(advices.map((advice) => [advice.ean.replace(/\D/g, ""), advice.name]));
+      // Par paquets de 50 : une demande et un seul recalcul de l'écran par paquet (Donna, 22 déc. 2026 : c'était trop long).
+      for (let start = 0; start < items.length; start += 50) {
+        const result = await addCentralAssociationsAction(items.slice(start, start + 50));
+        if (!result.ok) {
+          failed.push(result.error);
+          break;
+        }
+        created += result.data.created;
+        for (const miss of result.data.failed) {
+          // Déjà là : rien à faire, ce n'est pas une erreur.
+          if (miss.error === "Cette association existe déjà.") existing += 1;
+          else failed.push(`${nameOf.get(miss.ean.replace(/\D/g, "")) ?? miss.ean} : ${miss.error}`);
         }
       }
       if (failed.length > 0) {
@@ -582,7 +592,8 @@ export function NewAssociationForm({ onDone, families = [], initialFamilyId = nu
         setError(`${created > 0 ? `${created} association(s) ajoutée(s) et au comptoir. ` : ""}Non ajouté : ${failed.join(" · ")}`);
         return;
       }
-      push({ tone: "success", title: created > 1 ? `${created} associations ajoutées et validées : elles sont au comptoir.` : "Association ajoutée et validée : elle est au comptoir." });
+      const already = existing > 0 ? ` ${existing} existai${existing > 1 ? "ent" : "t"} déjà.` : "";
+      push({ tone: "success", title: created === 0 ? `Rien de nouveau :${already}` : `${created > 1 ? `${created} associations ajoutées et validées : elles sont au comptoir.` : "Association ajoutée et validée : elle est au comptoir."}${already}` });
       onDone();
     });
   };
