@@ -45,7 +45,7 @@ const BASE: IslandAdvice[] = [
         { ask: 1, label: "Oui", say: "Commencer dès aujourd'hui et continuer 7 jours après la fin de l'antibiotique : 2 boîtes." },
         { ask: 1, label: "Non", say: "1 gélule par jour pendant le traitement suffit." },
       ],
-      alternatives: [{ name: "ULTRA-LEVURE 200 MG 10 GELULES", price: "7,20 €", stock: "IN_STOCK", quantity: 9 }],
+      alternatives: [{ name: "ULTRA-LEVURE 200 MG 10 GELULES", price: "7,20 €", stock: "IN_STOCK", quantity: 9 }, { name: "PROBIOLOG FLORVITAL 30 GELULES", price: "14,90 €", stock: "LOW_STOCK", quantity: 3 }],
     }),
   },
   {

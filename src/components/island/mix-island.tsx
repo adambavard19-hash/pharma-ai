@@ -1062,6 +1062,13 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
     ? [{ product: { name: item.name, price: item.price && item.stock !== "UNKNOWN" ? item.price : undefined }, back: true }, ...allOthers.filter((other) => other.name !== pick.name).map((product) => ({ product }))]
     : allOthers.map((product) => ({ product }));
   const section = "text-[9.5px] font-bold tracking-[0.12em] uppercase";
+  // Les 3 choix EN HAUT, l'un sous l'autre (Donna, 23 déc. 2026 : « qu'on puisse réellement voir les 3 choix différents, là
+  // c'est relégué tout en bas ») : le conseil puis les autres produits du stock pour le même besoin ; un clic choisit.
+  const mainChoice: StockPick = { name: item.name, price: item.price && item.stock !== "UNKNOWN" ? item.price : undefined, stock: item.stock, quantity: item.quantity };
+  const choices: StockPick[] = allOthers.length > 0 ? [mainChoice, ...allOthers].slice(0, 3) : [];
+  if (pick && choices.length > 0 && !choices.some((choice) => choice.name === pick.name)) choices.push(pick);
+  const chooser = choices.length > 1;
+  const chosen = pick ? Math.max(0, choices.findIndex((choice) => choice.name === pick.name)) : 0;
   return (
     // « crd-light » : blanc et arrondi dès la première image — sur le poste, la fenêtre montrait un rond noir le temps
     // que la fiche s'affiche (vidéo du 29 oct. 2026).
@@ -1081,6 +1088,10 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
               ) : null}
               <div className="min-w-0 flex-1">
                 {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour <FicheLink name={item.drug}>{item.drug}</FicheLink></p>}
+                {chooser ? (
+                  <p data-ile-mix-choix-titre="" className="mt-0.5 text-[13px] leading-[17px] font-bold">{choices.length} choix en stock</p>
+                ) : (
+                <>
                 {/* Le titre ouvre la fiche VIDAL complète (fondateur, 6 déc. 2026 : « quand tu cliques sur le titre du médicament »). */}
                 <p data-ile-mix-nom="" className="text-[13.5px] leading-[17px] font-bold break-words">
                   <FicheLink name={shown.name}>{shown.name}</FicheLink>
@@ -1092,10 +1103,12 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                     {stockLabel(shown as IslandAdvice)}
                   </span>
                 </p>
-                {pick && <p className="mt-0.5 text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa fiche.</p>}
+                </>
+                )}
+                {pick && !chooser && <p className="mt-0.5 text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa fiche.</p>}
                 {/* Vérifié par VIDAL, sinon rien (6 déc. 2026). */}
-                {!pick && item.sheet?.noInteraction && <p data-ile-mix-sans-interaction="" className="mt-1 inline-block rounded-full px-1.5 py-px text-[10.5px] font-semibold" style={{ background: "#E3F6EC", color: "#0B7A55" }}>✓ Sans interaction avec {item.sheet.noInteraction}</p>}
-                {!pick && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="mt-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
+                {!pick && !chooser && item.sheet?.noInteraction && <p data-ile-mix-sans-interaction="" className="mt-1 inline-block rounded-full px-1.5 py-px text-[10.5px] font-semibold" style={{ background: "#E3F6EC", color: "#0B7A55" }}>✓ Sans interaction avec {item.sheet.noInteraction}</p>}
+                {!pick && !chooser && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="mt-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
               </div>
               {onClose && (
                 <button type="button" onClick={onClose} aria-label="Revenir aux conseils" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0F2F2A]/8 text-[#0F2F2A] hover:bg-[#0F2F2A]/15">
@@ -1103,6 +1116,47 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 </button>
               )}
             </div>
+            {chooser && (
+              <div data-ile-mix-choix="" role="radiogroup" aria-label="Choix en stock" className="space-y-1">
+                {choices.map((choice, position) => {
+                  const active = position === chosen;
+                  const stockOf = (position === 0 ? item : { ...choice, stock: choice.stock ?? "UNKNOWN" }) as IslandAdvice;
+                  return (
+                    <button
+                      key={choice.name}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-ile-mix-choix-produit=""
+                      onClick={() => setPick(position === 0 ? null : choice)}
+                      className="flex w-full items-center gap-2 rounded-[10px] border px-2 py-1.5 text-left transition-colors"
+                      style={{ borderColor: active ? L.green : "#E3EBE8", background: active ? "#EEF8F3" : "#FFFFFF", boxShadow: active ? `inset 0 0 0 1px ${L.green}` : undefined }}
+                    >
+                      <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={active ? { background: L.green, color: "#FFFFFF" } : { background: "#EEF2F0", color: L.muted }}>
+                        {active ? <Check className="size-3" strokeWidth={3} aria-hidden="true" /> : position + 1}
+                      </span>
+                      {position === 0 && item.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- photo studio locale
+                        <img src={item.image} alt="" width={26} height={26} className="size-[26px] shrink-0 object-contain" />
+                      ) : null}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11.5px] leading-[14px] font-bold break-words">{choice.name}</span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] font-semibold">
+                          {choice.price && <span className="tabular-nums" style={{ color: L.green }}>{choice.price}</span>}
+                          <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(stockOf), background: stockTint(stockOf) }}>
+                            <span className="size-1.5 rounded-full" style={{ background: stockInk(stockOf) }} />
+                            {stockLabel(stockOf)}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {pick && <p className="text-[10.5px] leading-[13px]" style={{ color: L.muted }}>Autre choix, même besoin. Prise : voir sa fiche.</p>}
+                {!pick && item.sheet?.noInteraction && <p data-ile-mix-sans-interaction="" className="inline-block rounded-full px-1.5 py-px text-[10.5px] font-semibold" style={{ background: "#E3F6EC", color: "#0B7A55" }}>✓ Sans interaction avec {item.sheet.noInteraction}</p>}
+                {!pick && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
+              </div>
+            )}
             {sold && (
               <p data-ile-mix-vendu="" className="flex items-center gap-2 rounded-lg px-2 py-1 text-[11.5px] font-bold" style={{ background: L.soft }}>
                 <Check className="size-3.5" strokeWidth={3} style={{ color: L.green }} aria-hidden="true" />
@@ -1127,11 +1181,11 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 <Ask key={item.name} item={item} onPropose={(product) => setPick(product)} />
               </div>
             )}
-            {(others.length > 0 || alternatives.length > 0) && (
+            {((!chooser && others.length > 0) || alternatives.length > 0) && (
               <div data-ile-mix-alternative="">
-                <p className={section} style={{ color: L.muted }}>{pick ? "Les autres choix" : "Autre choix en stock"}</p>
+                <p className={section} style={{ color: L.muted }}>{pick && !chooser ? "Les autres choix" : "Autre choix en stock"}</p>
                 <div className="mt-1 space-y-1">
-                  {others.map(({ product: other, back }) => (
+                  {!chooser && others.map(({ product: other, back }) => (
                     <button key={other.name} type="button" data-ile-mix-autre="" onClick={() => setPick(back ? null : other)} className="flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left hover:bg-[#F6F9F8]" style={{ borderColor: "#E3EBE8" }}>
                       <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold">
                         {back && <span className="block text-[9.5px] font-bold tracking-[0.08em] uppercase" style={{ color: L.green }}>Revenir au conseil</span>}
