@@ -396,10 +396,12 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                             {advice.margin && <span className="inline-block rounded-md bg-[#FFE58A] px-1.5 text-[11px] font-bold whitespace-nowrap text-[#4A3500] tabular-nums">Marge {advice.margin}</span>}
                             {advice.overstock && <span className="rounded-full px-1.5" style={{ background: OVERSTOCK_BG, color: OVERSTOCK_FG }}>{OVERSTOCK_LABEL}</span>}
                             {advice.partner && <span className="rounded-full px-1.5" style={{ background: PARTNER_BG, color: PARTNER_FG }}>Partenaire</span>}
-                            <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(advice), background: stockTint(advice) }}>
-                              <span className="size-1.5 rounded-full" style={{ background: stockInk(advice) }} />
-                              {stockLabel(advice)}
-                            </span>
+                            {advice.stock !== "UNKNOWN" && (
+                              <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(advice), background: stockTint(advice) }}>
+                                <span className="size-1.5 rounded-full" style={{ background: stockInk(advice) }} />
+                                {stockLabel(advice)}
+                              </span>
+                            )}
                             {advice.challenge && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEFFC2] px-1.5 text-[#3F5A00]"><Star className="size-3 fill-current" aria-hidden="true" />{T.challenge}</span>}
                             {advice.shortDate && <span className="inline-flex items-center gap-1 text-[#C23A2B]"><Hourglass className="size-3" aria-hidden="true" />{advice.shortDate}</span>}
                           </span>
@@ -524,7 +526,7 @@ export function MixIsland({ items: rawItems, outcomes, open, narrow, look, auror
                   <span data-ile-mix-repere="" className="mt-0.5 flex flex-wrap items-center gap-1">
                     {advice.overstock && <HeadChip bg={OVERSTOCK_BG} fg={OVERSTOCK_FG}>{OVERSTOCK_LABEL}</HeadChip>}
                     {advice.partner && <HeadChip bg={PARTNER_BG} fg={PARTNER_FG}>Partenaire</HeadChip>}
-                    <HeadChip {...stockColors(advice)}>{stockLabel(advice)}</HeadChip>
+                    {advice.stock !== "UNKNOWN" && <HeadChip {...stockColors(advice)}>{stockLabel(advice)}</HeadChip>}
                     {advice.margin && <HeadChip bg="#FFE58A" fg="#4A3500">Marge {advice.margin}</HeadChip>}
                     {advice.challenge && <HeadChip bg={C.challengeBg} fg={C.challengeFg}>★ {T.challenge}</HeadChip>}
                     {advice.shortDate && <HeadChip bg="#FF8A80" fg="#4A0B07">{T.shortDate} {advice.shortDate}</HeadChip>}
@@ -735,7 +737,7 @@ function Tags({ item, margin }: { item: IslandAdvice; /** La marge, pour le phar
     item.stock === "IN_STOCK" ? { label: `${T.inStock}${item.quantity !== undefined ? ` · ${item.quantity}` : ""}`, fg: C.numberFg }
     : item.stock === "LOW_STOCK" ? { label: `${T.lowStock}${item.quantity !== undefined ? ` · ${item.quantity}` : ""}`, fg: C.lowFg }
     : item.stock === "OUT_OF_STOCK" ? { label: "Rupture", fg: C.outFg }
-    : { label: "Stock à vérifier", fg: C.inkSoft };
+    : null;
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {item.overstock && <Chip bg={OVERSTOCK_BG} fg={OVERSTOCK_FG}>{OVERSTOCK_LABEL} · à proposer en priorité</Chip>}
@@ -743,7 +745,7 @@ function Tags({ item, margin }: { item: IslandAdvice; /** La marge, pour le phar
       {margin && <Chip bg="#FFF5D6" fg="#9A6400">Marge {margin}</Chip>}
       {item.challenge && <Chip bg={C.challengeBg} fg={C.challengeFg}>★ {item.challengeLabel ? (/^challenge\b/i.test(item.challengeLabel) ? item.challengeLabel : `${T.challenge} ${item.challengeLabel}`) : T.challenge}</Chip>}
       {item.shortDate && <Chip bg={C.dateBg} fg={C.dateFg}>{T.shortDate} {item.shortDate}</Chip>}
-      <Chip bg={C.cell} fg={stock.fg}>{stock.label}</Chip>
+      {stock && <Chip bg={C.cell} fg={stock.fg}>{stock.label}</Chip>}
     </div>
   );
 }
@@ -788,11 +790,13 @@ function ScrollBody({ children }: { children: ReactNode }) {
   );
 }
 
-/** Le stock d'un conseil, en clair : « En stock · 29 », « Stock faible · 3 », « Rupture », « Stock à vérifier ». */
+/**
+ * Le stock d'un conseil, en clair : « En stock · 29 », « Stock faible · 3 », « Rupture ». Un stock ancien ou inconnu ne
+ * s'affiche plus du tout (fondateur, 27 déc. 2026 : « pas besoin de sortir ça », le pharmacien au comptoir n'y peut rien ; le
+ * titulaire est prévenu dans son espace) : les appels le filtrent avant.
+ */
 function stockLabel(item: IslandAdvice): string {
   const count = item.quantity !== undefined ? ` · ${item.quantity}` : "";
-  // Fichier de stock trop ancien : le dernier chiffre connu et sa date (« 6 en stock le 2 déc. »), plutôt que « Stock à vérifier » (6 déc. 2026).
-  if (item.stock === "UNKNOWN" && item.sheet?.staleStock) return item.sheet.staleStock;
   return item.stock === "IN_STOCK" ? `${T.inStock}${count}` : item.stock === "LOW_STOCK" ? `${T.lowStock}${count}` : item.stock === "OUT_OF_STOCK" ? "Rupture" : "Stock à vérifier";
 }
 
@@ -1089,7 +1093,7 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
               <div className="min-w-0 flex-1">
                 {item.drug && <p className="text-[9.5px] leading-[13px] font-bold tracking-[0.12em] break-words uppercase" style={{ color: L.green }}>pour <FicheLink name={item.drug}>{item.drug}</FicheLink></p>}
                 {chooser ? (
-                  <p data-ile-mix-choix-titre="" className="mt-0.5 text-[13px] leading-[17px] font-bold">{choices.length} choix en stock</p>
+                  <p data-ile-mix-choix-titre="" className="mt-0.5 text-[13px] leading-[17px] font-bold">{choices.length} choix{item.stock !== "UNKNOWN" ? " en stock" : ""}</p>
                 ) : (
                 <>
                 {/* Le titre ouvre la fiche VIDAL complète (fondateur, 6 déc. 2026 : « quand tu cliques sur le titre du médicament »). */}
@@ -1098,10 +1102,12 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 </p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
                   {shown.price && shown.stock !== "UNKNOWN" && <span className="text-[13px] font-bold tabular-nums" style={{ color: L.green }}>{shown.price}</span>}
-                  <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(shown as IslandAdvice), background: stockTint(shown as IslandAdvice) }}>
-                    <span className="size-1.5 rounded-full" style={{ background: stockInk(shown as IslandAdvice) }} />
-                    {stockLabel(shown as IslandAdvice)}
-                  </span>
+                  {shown.stock !== "UNKNOWN" && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(shown as IslandAdvice), background: stockTint(shown as IslandAdvice) }}>
+                      <span className="size-1.5 rounded-full" style={{ background: stockInk(shown as IslandAdvice) }} />
+                      {stockLabel(shown as IslandAdvice)}
+                    </span>
+                  )}
                 </p>
                 </>
                 )}
@@ -1143,10 +1149,12 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                         <span className="block text-[11.5px] leading-[14px] font-bold break-words">{choice.name}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] font-semibold">
                           {choice.price && <span className="tabular-nums" style={{ color: L.green }}>{choice.price}</span>}
-                          <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(stockOf), background: stockTint(stockOf) }}>
-                            <span className="size-1.5 rounded-full" style={{ background: stockInk(stockOf) }} />
-                            {stockLabel(stockOf)}
-                          </span>
+                          {stockOf.stock !== "UNKNOWN" && (
+                            <span className="inline-flex items-center gap-1 rounded-full px-1.5" style={{ color: stockInk(stockOf), background: stockTint(stockOf) }}>
+                              <span className="size-1.5 rounded-full" style={{ background: stockInk(stockOf) }} />
+                              {stockLabel(stockOf)}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </button>
