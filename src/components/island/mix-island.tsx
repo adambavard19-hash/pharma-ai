@@ -791,7 +791,7 @@ function ScrollBody({ children }: { children: ReactNode }) {
 /** Le stock d'un conseil, en clair : « En stock · 29 », « Stock faible · 3 », « Rupture », « Stock à vérifier ». */
 function stockLabel(item: IslandAdvice): string {
   const count = item.quantity !== undefined ? ` · ${item.quantity}` : "";
-  // Fichier de stock trop ancien : le dernier chiffre connu et sa date (« 6 au 2 déc. »), plutôt que « Stock à vérifier » (6 déc. 2026).
+  // Fichier de stock trop ancien : le dernier chiffre connu et sa date (« 6 en stock le 2 déc. »), plutôt que « Stock à vérifier » (6 déc. 2026).
   if (item.stock === "UNKNOWN" && item.sheet?.staleStock) return item.sheet.staleStock;
   return item.stock === "IN_STOCK" ? `${T.inStock}${count}` : item.stock === "LOW_STOCK" ? `${T.lowStock}${count}` : item.stock === "OUT_OF_STOCK" ? "Rupture" : "Stock à vérifier";
 }

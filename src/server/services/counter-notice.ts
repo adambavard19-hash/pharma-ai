@@ -155,10 +155,10 @@ export async function readCounterNotice(pharmacyId: string, id: string, now: Dat
   const stockReliable = stockReminderLevel(pharmacy?.stockSyncedAt ?? null, now) === "none";
   // Dans la fenêtre du poste comme sur l'écran de la vente, une règle supprimée dans la console de PharmaBoost n'existe plus :
   // un conseil resté dans une analyse ancienne ne s'affiche pas. Les règles en ligne parlent, validées ou non.
-  // Fichier de stock trop ancien : la bannière dit le dernier chiffre connu et sa date (« 6 au 2 déc. »), jamais le prix
+  // Fichier de stock trop ancien : la bannière dit le dernier chiffre connu et sa date (« 6 en stock le 2 déc. »), jamais le prix
   // (fondateur, 6 déc. 2026, au lieu de « Stock à vérifier »).
   const staleStockOf = (quantity: number | null): { staleStock?: string } =>
-    !stockReliable && quantity !== null && pharmacy?.stockSyncedAt ? { staleStock: `${quantity} au ${pharmacy.stockSyncedAt.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" })}` } : {};
+    !stockReliable && quantity !== null && pharmacy?.stockSyncedAt ? { staleStock: `${quantity} en stock le ${pharmacy.stockSyncedAt.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" })}` } : {};
   const central = await loadCentralAdvice();
   const removed = new Set(central.removed);
   const known = new Set([...ADVICE_RULES.map((rule) => rule.key), ...central.custom.map((rule) => rule.key)]);

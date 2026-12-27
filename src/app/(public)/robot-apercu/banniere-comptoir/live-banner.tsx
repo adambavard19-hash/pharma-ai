@@ -91,7 +91,7 @@ const BASE: IslandAdvice[] = [
 
 /** Le fichier de stock a plus de 3 jours : pas de prix, le dernier chiffre connu avec sa date. */
 function withStaleStock(items: IslandAdvice[]): IslandAdvice[] {
-  return items.map((item) => ({ ...item, stock: "UNKNOWN", quantity: undefined, sheet: item.sheet ? { ...item.sheet, staleStock: `${item.quantity ?? 0} au 2 déc.` } : item.sheet }));
+  return items.map((item) => ({ ...item, stock: "UNKNOWN", quantity: undefined, sheet: item.sheet ? { ...item.sheet, staleStock: `${item.quantity ?? 0} en stock le 2 déc.` } : item.sheet }));
 }
 
 export function CompleteBanner() {
