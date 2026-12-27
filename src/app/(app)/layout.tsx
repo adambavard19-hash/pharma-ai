@@ -19,17 +19,26 @@ import { NOT_LINKED, thisPcComptoir } from "@/server/services/post-link";
 import { RobotPresenceProvider } from "@/components/robot/robot-presence";
 import { DemoViewSwitch } from "@/components/app/demo-view-switch";
 import { HelixBackdrop } from "@/components/app/helix/helix-backdrop";
+import { StockReminderPopup } from "@/components/app/stock-reminder-popup";
+import { stockAgeDays, stockReminderLevel } from "@/core/stock-deposit/rules";
+import { prisma } from "@/server/db/client";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireSession();
-  const [supportUnread, thisPc] = await Promise.all([
+  // Le rappel du stock (27 déc. 2026) : seulement pour qui peut l'envoyer, jamais en démonstration.
+  const remindStock = session.permissions.has(PERMISSIONS.PRODUCT_IMPORT) && !session.pharmacy.isDemo;
+  const [supportUnread, thisPc, stockPharmacy] = await Promise.all([
     countPharmacyUnread(session.pharmacy.id),
     // 1 robot pour 1 espace : sur le navigateur lié à un poste de CETTE pharmacie (le lien ouvert par le logiciel
     // PharmaBoost installé), le poste revient à la personne connectée, sans clic ; et si le logiciel y dessine déjà le
     // robot, l'espace n'en dessine aucun — mais garde tout ce que le robot porte (alertes, gestes, discussion), dans
     // l'île sans robot. Ailleurs (PC du bureau, Mac, téléphone) : rien ne change.
     thisPcComptoir(session.scope.pharmacyId, session.scope.userId, session.permissions.has(PERMISSIONS.PRESCRIPTION_CREATE)).catch(() => NOT_LINKED),
+    remindStock ? prisma.pharmacy.findUnique({ where: { id: session.scope.pharmacyId }, select: { stockSyncedAt: true } }).catch(() => null) : null,
   ]);
+  const now = new Date();
+  const stockReminder = stockPharmacy && stockReminderLevel(stockPharmacy.stockSyncedAt, now) !== "none" ? { days: stockAgeDays(stockPharmacy.stockSyncedAt, now) } : null;
+  const today = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(now);
   // Le robot de la personne connectée : le même partout dans le logiciel, et dans l'île du comptoir où elle est.
   const counterLook = personRobot(session.scope.userId);
   const robotOnPost = thisPc.robotOnPost;
@@ -94,6 +103,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             sur le PC où le logiciel installé a le sien : ses alertes s'y lisent dans l'île, sa phrase du moment sur
             « Nouvelle vente »). */}
         {!robotOnPost && <AppRobotCompanion />}
+        {stockReminder && <StockReminderPopup pharmacyId={session.scope.pharmacyId} days={stockReminder.days} today={today} />}
       </div>
     </MobileNavProvider>
     </IslandSlotProvider>
