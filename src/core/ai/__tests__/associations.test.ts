@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASSOCIATION_SKIP_LABELS, buildAssociationAdvice, drugKey, MAX_ASSOCIATION_ADVICE, MAX_ASSOCIATION_PER_LINE, productKey, type AssociationInput, type ProductAssociationRule } from "../engines/associations";
+import { ASSOCIATION_SKIP_LABELS, buildAssociationAdvice, drugKey, pickAssociationTrio, MAX_ASSOCIATION_ADVICE, MAX_ASSOCIATION_PER_LINE, productKey, type AssociationInput, type ProductAssociationRule } from "../engines/associations";
 import { runAnalysisPipeline, type PipelineInput } from "../pipeline";
 import { patient, product } from "./fixtures";
 import type { CatalogProduct } from "../types";
@@ -373,7 +373,7 @@ describe("trois produits pour un conseil de la console ajouté par lot (Donna, 2
   const lineNames = [{ lineIndex: 0, drugName: "UVEDOSE" }];
   const sentence = "Avec la vitamine D, le magnésium.";
 
-  it("une seule carte : le mieux en stock, puis le produit du challenge, puis celui qui rapporte le plus ; jamais un produit en rupture", () => {
+  it("une seule carte : le produit du challenge D'ABORD, puis le mieux en stock, puis celui qui rapporte le plus ; jamais un produit en rupture", () => {
     const catalog = [
       mag("gros-stock", 40),
       mag("challenge", 3, { activeChallenge: "Challenge hiver" }),
@@ -384,8 +384,25 @@ describe("trois produits pour un conseil de la console ajouté par lot (Donna, 2
     const rules = catalog.map((item, index) => rule(`central:m${index}`, drug, item.id, { sentence }));
     const { recommendations } = build({ rules, catalog, lines, lineNames });
     expect(recommendations).toHaveLength(1);
-    expect(recommendations[0].productId).toBe("gros-stock");
-    expect((recommendations[0].alternatives ?? []).map((item) => item.productId)).toEqual(["challenge", "marge"]);
+    expect(recommendations[0].productId).toBe("challenge");
+    expect((recommendations[0].alternatives ?? []).map((item) => item.productId)).toEqual(["gros-stock", "marge"]);
+  });
+
+  it("une date courte passe aussi devant le stock (fondateur, 27 déc. 2026)", () => {
+    const catalog = [mag("gros-stock", 40), mag("date-courte", 4, { shortDate: { expiresOn: "2027-02-01", daysLeft: 36, level: "SOON" } as CatalogProduct["shortDate"] }), mag("petit", 2)];
+    const trio = pickAssociationTrio(catalog);
+    expect(trio.map((item) => item.id)).toEqual(["date-courte", "gros-stock", "petit"]);
+  });
+
+  it("sans challenge ni date courte, le premier choix tourne : le moins proposé passe devant", () => {
+    const catalog = [mag("a", 30), mag("b", 20), mag("c", 10)];
+    expect(pickAssociationTrio(catalog)[0].id).toBe("a");
+    expect(pickAssociationTrio(catalog, undefined, { a: { proposed: 1, accepted: 0, purchased: 0 } })[0].id).toBe("b");
+    expect(pickAssociationTrio(catalog, undefined, { a: { proposed: 1, accepted: 0, purchased: 0 }, b: { proposed: 1, accepted: 0, purchased: 0 } })[0].id).toBe("c");
+    expect(pickAssociationTrio(catalog, undefined, { a: { proposed: 2, accepted: 0, purchased: 0 }, b: { proposed: 2, accepted: 0, purchased: 0 }, c: { proposed: 2, accepted: 0, purchased: 0 } })[0].id).toBe("a");
+    // Un challenge ne tourne jamais : il reste devant.
+    const withChallenge = [...catalog, mag("ch", 5, { activeChallenge: "Hiver" })];
+    expect(pickAssociationTrio(withChallenge, undefined, { ch: { proposed: 50, accepted: 0, purchased: 0 } })[0].id).toBe("ch");
   });
 
   it("sans challenge, la place va au suivant le mieux en stock ; les associations d'une officine restent chacune son conseil", () => {

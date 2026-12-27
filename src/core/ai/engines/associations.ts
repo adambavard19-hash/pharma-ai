@@ -1,7 +1,7 @@
 import { normalizeSearchText } from "@/core/reference/search";
 import { unitMarginHt } from "@/core/catalog/margin";
 import { isForAnimals } from "../../vidal/market-filters";
-import type { AdviceOpportunityResult, CatalogProduct, PatientContext, ScoredAlternative, ScoredRecommendation } from "../types";
+import type { AdviceOpportunityResult, CatalogProduct, PatientContext, ProductValidationHistory, ScoredAlternative, ScoredRecommendation } from "../types";
 import { suggestionVigilances } from "./population-vigilance";
 import { routesAllow } from "@/core/associations/routes";
 
@@ -192,10 +192,16 @@ const listNames = (names: string[]): string => {
 /**
  * Les trois produits d'un conseil d'association (Donna, 22 déc. 2026 : « tu dois me proposer 3 magnésiums différents en stock,
  * en priorité là où le stock est le plus important, là où il existe un challenge laboratoire et là où la marge est la plus
- * intéressante ») : le mieux en stock, puis celui d'un challenge en cours, puis celui qui rapporte le plus. Une place restée
- * libre (pas de challenge) va au suivant le mieux en stock. Tous sont en stock : `eligible` est déjà filtré.
+ * intéressante »). Tous sont en stock : `eligible` est déjà filtré.
+ *
+ * Règle fixée par le fondateur le 27 déc. 2026 (« c'est obligatoire, quoi qu'il arrive ») :
+ *  1. un produit en challenge laboratoire, puis un produit en date courte, passent TOUJOURS en premier ;
+ *  2. puis le mieux en stock, puis celui qui rapporte le plus ; une place libre va au suivant le mieux en stock ;
+ *  3. sans challenge ni date courte, les trois sont aussi bons : le premier proposé tourne d'une vente à l'autre — celui
+ *     qui a été le moins proposé dans cette officine passe devant (« propose des conseils un peu différents à chaque fois,
+ *     pour pas qu'ils aient tout le temps la même chose à proposer »).
  */
-export function pickAssociationTrio(eligible: CatalogProduct[], preferredId?: string): CatalogProduct[] {
+export function pickAssociationTrio(eligible: CatalogProduct[], preferredId?: string, history: ProductValidationHistory = {}): CatalogProduct[] {
   const marginOf = (product: CatalogProduct) => unitMarginHt(product)?.marginCents ?? -1;
   const preferred = (a: CatalogProduct, b: CatalogProduct) => (a.id === preferredId ? -1 : b.id === preferredId ? 1 : 0);
   const byStock = [...eligible].sort((a, b) => b.stockQuantity - a.stockQuantity || marginOf(b) - marginOf(a) || preferred(a, b) || a.name.localeCompare(b.name, "fr"));
@@ -203,11 +209,16 @@ export function pickAssociationTrio(eligible: CatalogProduct[], preferredId?: st
   const add = (product: CatalogProduct | undefined) => {
     if (product && picks.length < 3 && !picks.includes(product)) picks.push(product);
   };
-  add(byStock[0]);
-  add(byStock.find((product) => product.activeChallenge && !picks.includes(product)));
+  add(byStock.find((product) => product.activeChallenge));
+  add(byStock.find((product) => product.shortDate && !picks.includes(product)));
+  const priority = picks.length > 0;
+  add(byStock.find((product) => !picks.includes(product)));
   add([...eligible].filter((product) => !picks.includes(product)).sort((a, b) => marginOf(b) - marginOf(a) || b.stockQuantity - a.stockQuantity || preferred(a, b) || a.name.localeCompare(b.name, "fr"))[0]);
   for (const product of byStock) add(product);
-  return picks;
+  if (priority) return picks;
+  const proposed = (product: CatalogProduct) => history[product.id]?.proposed ?? 0;
+  // Tri stable : à égalité de propositions, l'ordre du stock et de la marge reste.
+  return [...picks].sort((a, b) => proposed(a) - proposed(b));
 }
 
 export function buildAssociationAdvice(args: {
@@ -219,6 +230,8 @@ export function buildAssociationAdvice(args: {
   /** Les produits que le moteur propose déjà par ailleurs : pas deux cartes pour la même référence. */
   alreadyProposedProductIds: ReadonlySet<string>;
   patient: PatientContext;
+  /** Combien de fois chaque produit a déjà été proposé dans cette officine : pour faire tourner le premier choix. */
+  history?: ProductValidationHistory;
   max?: number;
 }): AssociationAdvice {
   const max = args.max ?? MAX_ASSOCIATION_ADVICE;
@@ -280,7 +293,7 @@ export function buildAssociationAdvice(args: {
     const options = [...new Set(live.flatMap(({ rule: one }) => [one.adviceProductId, ...(one.alternativeProductIds ?? [])]))].map((id) => catalogById.get(id));
     const eligible = options.filter((product): product is CatalogProduct => refusal(product) === null);
     const alreadyHas = options.some((product) => product && refusal(product) === "ALREADY_IN_SALE");
-    const trio = alreadyHas ? [] : pickAssociationTrio(eligible, rule.adviceProductId);
+    const trio = alreadyHas ? [] : pickAssociationTrio(eligible, rule.adviceProductId, args.history);
     const advice = trio[0];
     const note = (reason: AssociationSkipReason) => {
       skipped.push({ ruleId: rule.id, reason });

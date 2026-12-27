@@ -1045,6 +1045,48 @@ export function cautionOf(sheet: IslandAdvice["sheet"]): string | null {
 }
 
 /**
+ * « Pourquoi ce conseil ? » (fondateur, 27 déc. 2026 : « si le pharmacien a un doute, il clique dessus, il dit ah oui, c'est
+ * vrai ») : fermé d'office, il dit en clair la raison du conseil pour ce traitement, puis pourquoi CE produit — challenge,
+ * date courte, surstock, stock. Jamais la marge ni un montant au comptoir.
+ */
+function Why({ item, count }: { item: IslandAdvice; /** Le nombre de produits proposés pour ce besoin. */ count: number }) {
+  const [open, setOpen] = useState(false);
+  const clinical = (item.sheet?.reasons ?? []).filter((reason) => !/n'est pas renseignée/.test(reason)).slice(0, 2);
+  const product: string[] = [];
+  if (item.challenge) product.push(item.challengeLabel ? `Challenge laboratoire en cours : ${item.challengeLabel}.` : "Challenge laboratoire en cours sur ce produit.");
+  if (item.shortDate) product.push(`Date courte (${item.shortDate}) : à écouler en priorité.`);
+  if (item.overstock) product.push("Surstock dans votre pharmacie : à proposer en priorité.");
+  if (item.stock === "IN_STOCK" || item.stock === "LOW_STOCK") product.push(item.quantity !== undefined ? `En stock chez vous : ${item.quantity} boîte${item.quantity > 1 ? "s" : ""}.` : "En stock chez vous.");
+  if (count > 1) product.push(`Choisi parmi ${count} produits en stock pour le même besoin ; les autres juste au-dessus.`);
+  if (clinical.length === 0 && product.length === 0) return null;
+  return (
+    <div data-ile-mix-pourquoi="">
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-[11.5px] font-bold hover:bg-[#F6F9F8]" style={{ background: L.soft, color: L.ink }}>
+        <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold text-white" style={{ background: L.green }}>?</span>
+        <span className="flex-1">Pourquoi ce conseil ?</span>
+        {open ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+      </button>
+      {open && (
+        <div className="mt-1 space-y-1.5 px-1 text-[11.5px] leading-[15px]">
+          {clinical.length > 0 && (
+            <div>
+              <p className="text-[9.5px] font-bold tracking-[0.12em] uppercase" style={{ color: L.green }}>Pour ce traitement</p>
+              {clinical.map((reason) => <p key={reason}>{reason}</p>)}
+            </div>
+          )}
+          {product.length > 0 && (
+            <div>
+              <p className="text-[9.5px] font-bold tracking-[0.12em] uppercase" style={{ color: L.green }}>Pourquoi ce produit</p>
+              {product.map((reason) => <p key={reason}>· {reason}</p>)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Le conseil ouvert (fondateur, 6 déc. 2026 : « le moins gros possible… trop d'infos, on comprend rien ») : à la place de la
  * liste, dans cet ordre et rien d'autre — pour quel médicament, le produit, prix et stock ; comment le prendre ; la précaution
  * qui compte ; les questions QUI MÈNENT QUELQUE PART (une réponse propose un autre produit ou une autre conduite) ; l'autre
@@ -1165,6 +1207,7 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 {!pick && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
               </div>
             )}
+            {!pick && <Why item={item} count={chooser ? choices.length : 1} />}
             {sold && (
               <p data-ile-mix-vendu="" className="flex items-center gap-2 rounded-lg px-2 py-1 text-[11.5px] font-bold" style={{ background: L.soft }}>
                 <Check className="size-3.5" strokeWidth={3} style={{ color: L.green }} aria-hidden="true" />

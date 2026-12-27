@@ -1149,6 +1149,7 @@ export function runAnalysisPipeline(input: PipelineInput): AnalysisResult {
             blockedProductIds: productSafety.blockedProductIds,
             alreadyProposedProductIds: new Set(recommendations.flatMap((item) => [item.productId, ...(item.companion ? [item.companion.productId] : [])])),
             patient: input.patient,
+            history: input.history,
           });
           return { output: advice, count: advice.recommendations.length, notes: advice.notes };
         })
