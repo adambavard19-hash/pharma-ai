@@ -72,6 +72,7 @@ export type TiebreakCriterion =
   | "NON_REMBOURSE"
   | "DATE_COURTE"
   | "CHALLENGE"
+  | "ALTERNANCE"
   | "HISTORIQUE"
   | "COMMERCIAL"
   | "DISPONIBILITE";
@@ -84,6 +85,7 @@ export const TIEBREAK_LABELS: Record<TiebreakCriterion, string> = {
   NON_REMBOURSE: "référence non remboursée préférée à une remboursée",
   DATE_COURTE: "date courte",
   CHALLENGE: "challenge laboratoire en cours",
+  ALTERNANCE: "alternance entre les références qui rapportent le plus",
   HISTORIQUE: "historique de validation",
   COMMERCIAL: "meilleure marge HT",
   DISPONIBILITE: "disponibilité en rayon",
@@ -98,7 +100,12 @@ export type TiebreakContext = {
   shortDate: (item: ScoredRecommendation) => ShortDate | null;
   /** La référence participe-t-elle à un challenge laboratoire actif ? Absent : non. */
   hasChallenge?: (item: ScoredRecommendation) => boolean;
+  /** Combien de fois la référence a déjà été proposée dans l'officine : pour faire tourner (voir ALTERNANCE). Absent : pas d'alternance. */
+  timesProposed?: (item: ScoredRecommendation) => number;
 };
+
+/** Le nombre de références, parmi celles qui rapportent le plus, entre lesquelles le conseil alterne. */
+export const ROTATION_POOL = 3;
 
 /** Plus petit = favorisé. Une boîte périmée, lointaine ou trop courte ne départage rien. */
 export function shortDateKey(shortDate: ShortDate | null): number {
@@ -130,6 +137,14 @@ export function chooseAmongEquivalents(list: ScoredRecommendation[], context: Ti
     ["NON_REMBOURSE", (item) => (item.reimbursed === true ? 1 : 0)],
     ["DATE_COURTE", (item) => shortDateKey(context.shortDate(item))],
     ["CHALLENGE", (item) => (context.hasChallenge?.(item) ? 0 : 1)],
+    // L'alternance (fondateur, 27 déc. 2026 : « que ça change de temps en temps… qu'elle ne propose pas à chaque fois le même ») :
+    // sans date courte ni challenge pour trancher, parmi les 3 références équivalentes qui rapportent le plus, la moins proposée
+    // dans l'officine passe devant. À égalité de propositions, rien ne change : la meilleure marge l'emporte plus bas.
+    ["ALTERNANCE", (item, pool) => {
+      if (!context.timesProposed) return 0;
+      const top = [...pool].sort((a, b) => marginKey(b, pool) - marginKey(a, pool)).slice(0, ROTATION_POOL);
+      return top.includes(item) ? context.timesProposed(item) : Number.POSITIVE_INFINITY;
+    }],
     ["HISTORIQUE", (item) => -item.breakdown.validationHistory],
     ["COMMERCIAL", (item, pool) => -marginKey(item, pool)],
     ["DISPONIBILITE", (item) => -item.breakdown.availability],

@@ -757,6 +757,7 @@ export function runAnalysisPipeline(input: PipelineInput): AnalysisResult {
             },
             shortDate: (item) => catalogById.get(item.productId)?.shortDate ?? null,
             hasChallenge: (item) => Boolean(catalogById.get(item.productId)?.activeChallenge),
+            timesProposed: (item) => input.history[item.productId]?.proposed ?? 0,
           };
         }
         return {
@@ -774,6 +775,7 @@ export function runAnalysisPipeline(input: PipelineInput): AnalysisResult {
           },
           shortDate: (item) => catalogById.get(item.productId)?.shortDate ?? null,
           hasChallenge: (item) => Boolean(catalogById.get(item.productId)?.activeChallenge),
+          timesProposed: (item) => input.history[item.productId]?.proposed ?? 0,
         };
       };
 
