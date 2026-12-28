@@ -34,6 +34,7 @@ const BASE: IslandAdvice[] = [
     shortDate: "03/2027",
     sheet: sheet("LACTIBIANE ATB 10 GELULES", {
       reasons: ["Sous antibiotique, la flore intestinale est fragilisée."],
+      script: "Avec l'antibiotique, je vous conseille ce probiotique pour protéger votre flore intestinale.",
       usage: [{ text: "1 gélule par jour, à 2 heures d'écart de l'antibiotique." }],
       contraindications: [{ text: "Déconseillé chez la personne immunodéprimée ou porteuse d'un cathéter." }],
       noInteraction: "Amoxicilline",

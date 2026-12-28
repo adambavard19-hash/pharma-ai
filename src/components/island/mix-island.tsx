@@ -1073,6 +1073,8 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
   if (pick && choices.length > 0 && !choices.some((choice) => choice.name === pick.name)) choices.push(pick);
   const chooser = choices.length > 1;
   const chosen = pick ? Math.max(0, choices.findIndex((choice) => choice.name === pick.name)) : 0;
+  const script = item.sheet?.script?.trim() ?? "";
+  const phrase = script && !/^Avec .*je peux aussi vous proposer/i.test(script) ? script : null;
   return (
     // « crd-light » : blanc et arrondi dès la première image — sur le poste, la fenêtre montrait un rond noir le temps
     // que la fiche s'affiche (vidéo du 29 oct. 2026).
@@ -1164,6 +1166,13 @@ function AdviceIsland({ item, width, sold, onClose, onCancelSold, alternatives, 
                 {!pick && item.sheet?.noInteraction && <p data-ile-mix-sans-interaction="" className="inline-block rounded-full px-1.5 py-px text-[10.5px] font-semibold" style={{ background: "#E3F6EC", color: "#0B7A55" }}>✓ Sans interaction avec {item.sheet.noInteraction}</p>}
                 {!pick && item.sheet?.forTreatment && <p data-ile-mix-quantite="" className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: L.soft }}>{item.sheet.forTreatment}</p>}
               </div>
+            )}
+            {/* La phrase écrite avec l'association dans la console (fondateur, 28 déc. 2026 : « marque plutôt la phrase que j'ai
+                enregistrée dans les associations »), à la place de « Pourquoi ce conseil ? ». La phrase de repli du moteur ne s'affiche pas. */}
+            {!pick && phrase && (
+              <p data-ile-mix-phrase="" className="rounded-lg px-2 py-1.5 text-[12px] leading-[16px] font-semibold" style={{ background: L.soft, color: L.ink }}>
+                {phrase}
+              </p>
             )}
             {sold && (
               <p data-ile-mix-vendu="" className="flex items-center gap-2 rounded-lg px-2 py-1 text-[11.5px] font-bold" style={{ background: L.soft }}>
